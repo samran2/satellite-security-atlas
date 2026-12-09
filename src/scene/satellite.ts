@@ -16,8 +16,9 @@ interface ScenePart {
   hit: Mesh
 }
 
-export function createSatellite(assets: Asset[]) {
-  const materials = satelliteMaterials()
+export function createSatellite(assets: Asset[], onTextureReady: () => void) {
+  const surface = satelliteMaterials(onTextureReady)
+  const { materials } = surface
   const root = new Group()
   root.name = 'kiertorata'
   root.rotation.z = 0.13
@@ -96,10 +97,7 @@ export function createSatellite(assets: Asset[]) {
   function dispose() {
     disposed = true
     disposeGeometry(root)
-    for (const material of Object.values(materials)) {
-      material.map?.dispose()
-      material.dispose()
-    }
+    surface.dispose()
     hitMaterial.dispose()
     stationMarker.dispose()
     serviceMarker.dispose()

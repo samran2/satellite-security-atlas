@@ -31,12 +31,21 @@ Sivut tarkistettiin 9.12.2026. Julkaisijan tieto, paikallinen sovitus ja käytt�
 | Assetti | Alkuperä ja käyttö |
 | --- | --- |
 | Satelliitti ja palvelusolmut | Tähän projektiin mallinnettu proseduraalinen geometria. Muokattava lähde hakemistossa `src/scene/`. |
-| Aurinkokennot ja lämpöeriste | Projektin paikalliset CanvasTexture-generaattorit tiedostossa `src/scene/materials.ts`. |
+| Aurinkokennot ja koneistetut pinnat | Projektille kirjoitetut CanvasTexture-generaattorit tiedostossa `src/scene/materials.ts`. |
+| Monikerroseristeen pinta | [thermal-blanket.jpg](../src/scene/thermal-blanket.jpg) on OpenAI ImageGenillä tätä mallia varten luotu tekstuuri. Selain lataa sen paikallisesti 768 × 768 JPEG-kuvana. |
 | Maan horisontti | [public/media/earth-limb.jpg](../public/media/earth-limb.jpg) on OpenAI ImageGenillä tätä demoa varten luotu taustakuva. JPEG-versio pienentää siirtokokoa. |
 | Inter ja IBM Plex Mono | Paikalliset fontit. SIL Open Font License 1.1. |
 | Lucide-kuvakkeet | Paikallisesti paketoitu kuvakevalikoima. Mukana projektin ISC- ja Feather-alkuperäisten osien MIT-ehdot. |
 
 Käyttöliittymän mukana jaettavien riippuvuuksien lisenssitekstit ovat [kolmannen osapuolen lisenssitiedostossa](../public/kolmannen-osapuolen-lisenssit.txt). Julkaisijan verkkosisällön käyttöehtoja sovelletaan ulkoisiin lähteisiin. Sovelluksen kuvaukset on kirjoitettu omilla sanoilla.
+
+Orbit-01:n lämpöeristeen, aurinkopaneelien ja optiikan yksityiskohdissa käytettiin rakenneviitteinä ESA:n ja NASAn julkisia aineistoja. Malli kuvaa kuvitteellista missiota. Viitteet tarkistettiin 10.12.2026. [ESA:n Smile-aurinkopaneelikoe](https://www.esa.int/ESA_Multimedia/Images/2025/06/Testing_Smile_s_solar_arrays) · [Sentinel-2:n optinen instrumentti](https://www.esa.int/articles/about-us/directorates/earth-observation-programmes/copernicus/sentinel-2/instrument) · [NASAn Landsat 9 -integrointiaineisto](https://svs.gsfc.nasa.gov/13919)
+
+### Monikerroseristeen generointiprompti
+
+OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
+
+> Generate an original square seamless PBR base-color texture of gold-amber aluminized polyimide multi-layer insulation for a photorealistic 3D civil Earth-observation satellite. Reference the real look of thin deployed spacecraft thermal blankets in a clean room. Fill the image edge to edge with only one continuous sheet of very fine crumpled amber foil, viewed absolutely perpendicular, with many irregularly sized gentle angular wrinkles, small polygonal facets and layered creases. Use physically plausible muted honey and copper-gold tonality with fairly consistent middle-light exposure, clear surface detail, and documented scientific camera realism. Broad diffuse even neutral illumination for an albedo texture, with restrained darker fine folds and delicate brighter facets, no directional shadows and no blown specular highlights. Use a uniform scale across the field, softly detailed and seamless on all four edges. No seams, stitches, rivets, labels, marks, text, logo, cutouts, borders, black areas, tabletop, or other objects. This asset will be applied to 3D mesh UVs with its own rendered sun and shadows.
 
 ### Taustakuvan generointiprompti
 

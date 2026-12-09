@@ -2,7 +2,7 @@
 
 [Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Suomenkielinen README](README.fi.md)
 
-Orbit Atlas is a browser-based 3D security atlas for a fictional optical Earth observation mission. Explore the spacecraft and ground segment, trace 12 threat scenarios to 27 defensive controls, and work through four synthetic exercises. Assessments, evidence references, risk reviews, and exercise reports stay in the local browser workspace.
+Orbit Atlas is a browser-based 3D security atlas for a fictional optical Earth observation mission. Rotate the spacecraft to inspect its wrinkled thermal blankets, solar cells, optical baffles, and avionics. Trace 12 threat scenarios to 27 defensive controls and work through four synthetic exercises. Assessments, evidence references, risk reviews, and exercise reports stay in the local browser workspace.
 
 ## Try the demo
 
@@ -30,6 +30,6 @@ npm run test:e2e
 
 - [Architecture and mission model](docs/arkkitehtuuri.md)
 - [Workbook format, references, and assets](docs/aineisto.md)
-- [Release checks and screenshots](docs/julkaisukoe.md)
+- [Release checks and performance](docs/julkaisukoe.md)
 - [Third-party licenses](public/kolmannen-osapuolen-lisenssit.txt)
 - [Security policy](SECURITY.md)

@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight,
+  ACESFilmicToneMapping, BufferGeometry, Color, Group,
   Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, PerspectiveCamera, Raycaster,
   Scene, Spherical, Vector2, Vector3, WebGLRenderer,
 } from 'three'
@@ -7,9 +7,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Asset, Mission } from '../domain/mission.ts'
 import { interfaceAssets } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, View } from '../domain/navigation.ts'
+import { lightSatellite } from './lighting.ts'
 import { createSatellite } from './satellite.ts'
 
-const homeDirection = new Vector3(0.52, 0.34, 1).normalize()
+const homeDirection = new Vector3(0.64, 0.48, 1).normalize()
 const lineColors = { Komento: 0x7cead9, Telemetria: 0x7ec5ff, Data: 0xb9a7ff, Luottamus: 0xf3cb87, Riippuvuus: 0xa2b4c5 }
 
 interface SceneState { view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
@@ -21,6 +22,7 @@ export class AtlasRenderer {
   private readonly renderer: WebGLRenderer
   private readonly controls: OrbitControls
   private readonly model: ReturnType<typeof createSatellite>
+  private readonly disposeLighting: () => void
   private readonly guides = new Group()
   private readonly labels = new Map<string, HTMLButtonElement>()
   private readonly ray = new Raycaster()
@@ -49,8 +51,10 @@ export class AtlasRenderer {
     this.renderer = new WebGLRenderer({ canvas, context, alpha: true })
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.toneMapping = ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.15
-    this.model = createSatellite(mission.assets)
+    this.renderer.toneMappingExposure = 1.19
+    this.renderer.shadowMap.autoUpdate = false
+    this.model = createSatellite(mission.assets, this.invalidate)
+    this.disposeLighting = lightSatellite(this.scene)
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.minDistance = 1.65
     this.controls.maxDistance = 31
@@ -61,14 +65,7 @@ export class AtlasRenderer {
     this.controls.addEventListener('change', this.invalidate)
     this.controls.addEventListener('start', this.cancelPivot)
     this.compass = host.querySelector('[data-compass-needle]')
-    this.scene.add(this.model.root, this.guides, new HemisphereLight(0xb9d7fe, 0x324764, 1.5))
-    const sun = new DirectionalLight(0xffebcc, 3.2)
-    const fill = new DirectionalLight(0x87baff, 1.42)
-    const rim = new DirectionalLight(0xb9dcff, 1.35)
-    sun.position.set(-5.4, 7.3, 5.5)
-    fill.position.set(6, -2.5, 5.6)
-    rim.position.set(3.2, 4.5, -6.1)
-    this.scene.add(sun, fill, rim)
+    this.scene.add(this.model.root, this.guides)
     for (const button of host.querySelectorAll<HTMLButtonElement>('[data-scene-pin]')) {
       if (button.dataset.scenePin) this.labels.set(button.dataset.scenePin, button)
     }
@@ -140,6 +137,7 @@ export class AtlasRenderer {
     this.controls.dispose()
     this.disposeGuides()
     this.model.dispose()
+    this.disposeLighting()
     this.renderer.dispose()
     if (!this.contextLost) this.renderer.forceContextLoss()
     for (const label of this.labels.values()) label.hidden = true
@@ -158,6 +156,11 @@ export class AtlasRenderer {
 
   private applyQuality() {
     const { quality } = this.state
+    const shadows = quality === 'high' || (quality === 'auto' && this.width >= 600)
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows
+      this.renderer.shadowMap.needsUpdate = shadows
+    }
     const cap = quality === 'light' ? 1 : quality === 'high' ? 1.85 : this.width < 600 ? 1.22 : 1.5
     const ratio = Math.min(window.devicePixelRatio || 1, cap)
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
@@ -187,6 +190,7 @@ export class AtlasRenderer {
         if (cutaway && view !== 'explode' && (id === 'optics' || id === 'thermal') && id !== assetId) part.node.visible = false
       }
     }
+    this.renderer.shadowMap.needsUpdate = true
     this.scene.updateMatrixWorld(true)
     this.renderedMeshes = []
     this.model.root.traverseVisible(object => {
@@ -253,7 +257,7 @@ export class AtlasRenderer {
     const { view, assetId } = this.state
     const part = this.model.parts.get(assetId ?? '')
     const target = new Vector3(0.39, view === 'overview' ? -0.4 : 0.1, 0)
-    let distance = Math.max(11.9, 14.15 / this.camera.aspect)
+    let distance = Math.max(11.45, 14.15 / this.camera.aspect)
     if (view === 'overview') distance *= 1.22
     if (view === 'explode') distance *= 1.13
     if (view === 'cutaway') distance *= part ? 0.88 : 0.95
@@ -270,7 +274,9 @@ export class AtlasRenderer {
         if (view !== 'cutaway') distance *= 0.9
       }
     }
-    const direction = view === 'cutaway' ? new Vector3(0.27, 0.44, 1).normalize() : homeDirection
+    let direction = homeDirection
+    if (view === 'cutaway') direction = new Vector3(0.27, 0.44, 1).normalize()
+    if (view === 'close' && part?.asset.anchor.interior) direction = new Vector3(0.1, 0.24, 1).normalize()
     this.setCamera(direction.clone().multiplyScalar(distance).add(target), target, immediate)
   }
 

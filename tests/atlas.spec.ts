@@ -5,7 +5,11 @@ test('antenna, receiver, SAT-04 and matrix share 3D selection and browser histor
   const outside: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!request.url().startsWith('http://127.0.0.1:4173/')) outside.push(request.url()) })
+  const blanket = page.waitForResponse(response => /\/assets\/thermal-blanket-[\w-]+\.jpg$/.test(response.url()))
   await page.goto('/')
+  const texture = await blanket
+  expect(texture.ok()).toBe(true)
+  await texture.finished()
   await expect(page.locator('.stage')).toHaveAttribute('data-render-state', 'ready')
   await page.screenshot({ path: testInfo.outputPath('ulkopinta.png') })
   await page.getByRole('button', { name: 'Valitse 3D:ssä Komentolinkin antenni', exact: true }).click()

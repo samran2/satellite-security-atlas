@@ -6,13 +6,13 @@ Julkaisukokeet ajettiin 9.–10.12.2026. Aineistona olivat masterpromptin v0.2-l
 | --- | --- | --- |
 | Asennus ja tuotantokäännös | Läpäisty | `npm ci --ignore-scripts`, `npm test` ja `npm run build` suoritettiin myös puhtaassa hakemistossa. Selainkoe vahvisti, että SAT-04-polun resurssit tulivat paikalliselta palvelimelta. |
 | Kattavuus ja eheys | Läpäisty | Lähtö-JSON on sama kuin masterpromptin liite. Testit kattavat 10 malliryhmää, kaikki palvelusolmut, 12 uhkatilannetta, 27 suojausta, 9 × 3 matriisia ja H1–H4-viitteitä. Tekniikkamatriisin SPARTA- ja ATT&CK-sovitukset sekä ESA:n selitetty tyhjä tila tarkistettiin selaimessa. |
-| Valinta ja navigointi | Läpäisty | Antenni, vastaanotin, poikkeama ja SAT-04 avautuivat 3D:stä ja matriisista. Selaimen paluussa palautuivat kameran kohdistus, kortti ja suodatin. Testeissä käytettiin myös suoraa syvälinkkiä, hiiren osumavalintaa, hakua, leikkausta ja räjäytyskuvaa. |
+| Valinta ja navigointi | Läpäisty | Antenni, vastaanotin, poikkeama ja SAT-04 avautuivat 3D:stä ja matriisista. Selaimen paluussa palautuivat kameran kohdistus, kortti ja suodatin. Testeissä käytettiin myös suoraa syvälinkkiä, hiiren osumavalintaa, hakua, leikkausta ja räjäytyskuvaa. Uuden eristetekstuurin lataus tarkistettiin 3D-selaintestissä. |
 | Arvio ja näyttö | Läpäisty | Pelkkä viite ei avannut todentamista. Erikseen vahvistettu hyväksyttävä uusintatesti muutti matriisin tilan. Jäännösriski pysyi käyttäjän arvioimassa arvossa. Yksikkötesti kattoi myös nollanimittäjän ja perustellun poissulun. |
 | Tallennus ja korjausjono | Läpäisty | Puute, omistaja ja korjaustoimi säilyivät sivun päivityksestä. Uusintatesti säilytti alkuperäisen havainnon. Migraation ja virheellisen transaktion testeissä aiempi tieto säilyi. |
 | XLSX ja JSON | Läpäisty | Testityökirjassa tarkistettiin käännetty rivijärjestys, alaviite, tuntematon viite, hyperlinkki, Excel-päiväys, kaksoistunnus, peruutus ja kaksoistuonti. Paikallinen arvio säilyi ristiriidassa. JSON-palautus uuteen selainprofiiliin palautti käyttäjän tiedot, ja erillinen missio voitiin lisätä määrittelytiedostolla. |
 | Harjoitukset | Läpäisty | H1 erotti katveen puuttuvasta kontaktista. H2 pysähtyi päätökseen, antoi varhaisesta jatkamisesta palautetta, kelasi saman tilan ja tallensi muistion. H3 näytti ajan epävarmuuden. H4 jäljitti korvatun tuotteen. Harjoitus jätti SAT-04:n arvioinnin ennalleen. |
 | Käytettävyys | Läpäisty testatuissa ympäristöissä | Chromium 1440 × 900 ja 390 × 844 sekä 720 × 450 / DPR 2, joka vastaa 200 %:n reflow-tarkistusta. Testeissä nuolinäppäimet, fokus, kosketus, vähennetty liike sekä WebGL:n puuttuminen ja palautus. Tilat esitetään tekstillä ja symboleilla. WebKit 27.2:n iPhone-emulaatiossa 390 × 844 toimi myös kosketusvalinta ja leikkauskuva. |
-| Visuaalinen laatu | Läpäisty | Alla olevat kuvat tarkastettiin. Optiikka, siivet ja valittu vastaanotin erottuvat. Suurella näytöllä sivukortti säilyttää 3D-kohteen näkyvyyden. |
+| Visuaalinen laatu | Läpäisty | Ulkopinta, leikkaus ja vastaanottimen lähikuva tarkastettiin selaimessa. Optiikan syvennys, siipien kennot, lämpöeriste, varjot ja vastaanottimen liittimet erottuvat eri katselukulmista. |
 | Fyysisten kohdelaitteiden mittaus | Osittain todennettu | Alla on M3-Macin tulos. Mac M1, erillinen toimistokannettava ja fyysinen iPhone Safari ovat avoimia. |
 
 ## Suorituskyky
@@ -21,5 +21,5 @@ Julkaisukokeet ajettiin 9.–10.12.2026. Aineistona olivat masterpromptin v0.2-l
 
 | Mittausympäristö | Tulos |
 | --- | --- |
-| Apple M3 / 8 Gt, Chromium 158, 1440 × 900, automaattinen laatu | 59,9 fps, p95-kehysaika 16,7 ms, vedon p95 10,2 ms, 40 piirtokutsua, 9 456 kolmiota ja 610 168 siirtotavua. |
-| Sama laite, Chromiumin mobiiliemulaatio 390 × 844, kevyt laatu | 59,9 fps, p95-kehysaika 16,7 ms, vedon p95 27,2 ms, 40 piirtokutsua, 9 456 kolmiota ja 609 868 siirtotavua. |
+| Apple M3 / 8 Gt, Chromium 158, 1440 × 900, automaattinen laatu | 59,9 fps, p95-kehysaika 16,8 ms, vedon p95 10,2 ms, 47 piirtokutsua, 27 776 kolmiota ja 855 194 siirtotavua. |
+| Sama laite, Chromiumin mobiiliemulaatio 390 × 844, kevyt laatu | 59,9 fps, p95-kehysaika 16,8 ms, vedon p95 27,5 ms, 47 piirtokutsua, 27 776 kolmiota ja 854 894 siirtotavua. |
