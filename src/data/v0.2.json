@@ -1,0 +1,536 @@
+{
+  "datasetVersion": "0.2",
+  "mission": "Kuvitteellinen optinen LEO-kaukokartoitusmissio",
+  "statusOptions": [
+    "Arvioimatta",
+    "Puute",
+    "Suunniteltu",
+    "Toteutettu",
+    "Todennettu",
+    "Ei sovellu"
+  ],
+  "hostedPayloadNote": "IA-0006¹ koskee isäntäsatelliitin kuljettamaa erillistä hyötykuormaa. Tarkista soveltuvuus integroidussa hyötykuormassa.",
+  "controls": [
+    {
+      "id": "SAT-01",
+      "title": "Komentovaltuuksien rajaus",
+      "segment": "Maa-asema ja lennonjohto",
+      "function": "Ehkäise",
+      "referenceRaw": "T1078",
+      "design": "Eriytä komentojen valmistelu ja hyväksyntä. Vaadi henkilökohtainen vahva tunnistautuminen ja kahden henkilön hyväksyntä mission nimeämille kriittisille komennoille.",
+      "observations": "Käyttövaltuudet, hyväksyntäketju ja komentojonon tapahtumat.",
+      "acceptance": "Simulaattorissa yhden hyväksyjän kriittinen komento jää jonoon. Kahden eri valtuutetun henkilön hyväksyntä näkyy lokissa.",
+      "role": "Lennonjohdon päällikkö",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-02",
+      "title": "Istunnon ja hyväksynnän vertailu",
+      "segment": "Maa-asema ja lennonjohto",
+      "function": "Havaitse",
+      "referenceRaw": "T1078",
+      "design": "Yhdistä tunnistautuminen, käyttöistunto ja hyväksyntä samaan komentotunnisteeseen. Vertaa valtuutta ja päivystysvuoroa.",
+      "observations": "Tunnistuspalvelun loki, vuorolista ja komentoloki.",
+      "acceptance": "Testiaineiston rooliristiriita avaa SOC-tapauksen. Hyväksytty vuoronvaihto tunnistuu normaaliksi.",
+      "role": "SOC",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-03",
+      "title": "Komentovastuun siirto",
+      "segment": "Maa-asema ja lennonjohto",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "T1078",
+      "design": "Määritä toimintatapa epäluotettavan istunnon sulkemiseen ja komentovastuun siirtoon varmennetulle työpisteelle.",
+      "observations": "Istunnon mitätöinti, työpisteen tila, vastuunvaihtoloki ja komentojono.",
+      "acceptance": "Harjoituksessa vanha istunto menettää oikeuden. Uusi valtuutettu operaattori täsmäyttää jonon ennen komennusta.",
+      "role": "Lennonjohdon päällikkö",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-04",
+      "title": "Komentojen aitous ja tuoreus",
+      "segment": "Komentolinkki ja telemetriayhteys",
+      "function": "Ehkäise",
+      "referenceRaw": "EX-0001",
+      "design": "Tarkista satelliitissa komennon aitous ja tuoreus mission valitsemalla protokollalla. Säilytä tarvittava tila myös uudelleenkäynnistyksessä.",
+      "observations": "Komentotunniste, aitous- ja tuoreustarkistuksen tulos, toteutuslaskuri.",
+      "acceptance": "Simulaattorissa tuore testikomento toteutuu kerran. Saman tunnisteen uusinta hylätään myös määritellyn uudelleenkäynnistystestin jälkeen.",
+      "role": "Komentolinkin omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-05",
+      "title": "Yhteysikkunan ja telemetrian vertailu",
+      "segment": "Komentolinkki ja telemetriayhteys",
+      "function": "Havaitse",
+      "referenceRaw": "DE-0002 / CM0034",
+      "design": "Vertaa odotettua vastaanottoa yhteysikkunaan, linkin laatuun ja maa-aseman tilaan. Erottele suunniteltu katve puuttuvasta telemetriasta.",
+      "observations": "Yhteyssuunnitelma, vastaanottoaika, viimeisin eheä kehys ja linkin laatumittari.",
+      "acceptance": "Suunniteltu katve ei avaa tapausta. Testikatkos suunnitellussa yhteysikkunassa avaa tapauksen mission aikarajan sisällä.",
+      "role": "Maa-aseman operaattori",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-06",
+      "title": "Varmennettu varayhteys",
+      "segment": "Komentolinkki ja telemetriayhteys",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "DE-0002",
+      "design": "Määritä hyväksytty varayhteys tai seuraava käyttökelpoinen kontakti ja komennuksen jatkamisen ehdot.",
+      "observations": "Varayhteyden saatavuus, viimeinen vahvistettu komento ja vastaanotetun telemetrian ikä.",
+      "acceptance": "Harjoituksessa yhteys varmennetaan, satelliitin tila täsmäytetään ja avoimien komentojen tila tarkistetaan ennen jatkamista.",
+      "role": "Lennonjohto",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-07",
+      "title": "Lento-ohjelmiston varmennettu käynnistys",
+      "segment": "Satelliitin alusta ja lento-ohjelmisto",
+      "function": "Ehkäise",
+      "referenceRaw": "IA-0001",
+      "design": "Varmenna käynnistettävän ohjelmiston alkuperä ja hyväksytty versio. Määritä sallittu palautusversio.",
+      "observations": "Käynnistystapahtuma, mittaustulos ja ohjelmistoversion tunniste.",
+      "acceptance": "Edustavassa testilaitteessa hyväksytty ohjelmisto käynnistyy. Hyväksymätön testikuva jää käynnistymättä.",
+      "role": "Lento-ohjelmiston omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-08",
+      "title": "Lentotilan ja komennon täsmäytys",
+      "segment": "Satelliitin alusta ja lento-ohjelmisto",
+      "function": "Havaitse",
+      "referenceRaw": "DE-0002 / CM0034",
+      "design": "Vertaa ilmoitettua lentotilaa viimeiseen hyväksyttyyn tilasiirtymään ja erilliseen tilaa kuvaavaan mittaukseen. Huomioi autonomiset muutokset.",
+      "observations": "Tilatunnus, tapahtumalaskuri, vikahallinnan tapahtuma ja aikatieto.",
+      "acceptance": "Tallenteen ristiriita merkitään epävarmaksi tilaksi. Dokumentoitu autonominen tilasiirtymä tunnistuu sallituksi.",
+      "role": "Lentodynamiikan ja alustan päivystäjä",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-09",
+      "title": "Paluu varmennetusta turvatilasta",
+      "segment": "Satelliitin alusta ja lento-ohjelmisto",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "CM0044",
+      "design": "Määritä missiolle kyberturvatilan toiminnat, valtuudet sekä turvallisen paluun ehdot. Arvioi energia- ja lämpörajoitteet.",
+      "observations": "Turvatilan tilatieto, kriittiset mittaukset ja palautuksen hyväksyntäloki.",
+      "acceptance": "Simulaatiossa yhteys ja kriittiset toiminnot säilyvät suunnittelurajoissa. Paluu edellyttää kirjattuja tarkistuksia ja hyväksyntää.",
+      "role": "Alustajärjestelmän pääinsinööri",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-10",
+      "title": "Hyötykuorman käyttöoikeudet",
+      "segment": "Hyötykuorma ja sen rajapinnat",
+      "function": "Ehkäise",
+      "referenceRaw": "IA-0006¹",
+      "design": "Salli hyötykuorman ja satelliittialustan välillä vain hyväksytyn rajapintakuvauksen mukaiset viestit ja resurssit.",
+      "observations": "Rajapinnan sääntöversio, hyväksytyt viestityypit ja hylkäyslaskurit.",
+      "acceptance": "Integraatiotestissä sallittu testiviesti välittyy ja rajapinnan ulkopuolinen pyyntö hylätään.",
+      "role": "Hyötykuorman integraatiovastaava",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-11",
+      "title": "Rajapinnan tapahtumien seuranta",
+      "segment": "Hyötykuorma ja sen rajapinnat",
+      "function": "Havaitse",
+      "referenceRaw": "IA-0006¹ / CM0034",
+      "design": "Vertaa hylättyjä rajapintatapahtumia voimassa olevaan hyötykuormatilaan ja suunniteltuun toimintaan.",
+      "observations": "Hyötykuorman tilatieto, rajapintaloki ja havaintosuunnitelma.",
+      "acceptance": "Testitallenteen selittämätön poikkeama avaa tutkinnan. Suunniteltu huoltotila näkyy tapahtuman yhteydessä.",
+      "role": "Hyötykuormaoperaattori",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-12",
+      "title": "Hyötykuorman hallittu erottaminen",
+      "segment": "Hyötykuorma ja sen rajapinnat",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "IA-0006¹",
+      "design": "Määritä, miten hyötykuorma erotetaan ja liitetään takaisin säilyttäen alustan välttämättömät toiminnot.",
+      "observations": "Erotustila, energiabudjetti, alustan tilatiedot ja rajapinnan tapahtumat.",
+      "acceptance": "Simulaatiossa erotus säilyttää lennonjohdon yhteyden ja alustan toiminnot. Palautus tehdään hyväksytyin ehdoin.",
+      "role": "Lennonjohto ja hyötykuorman omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-13",
+      "title": "Julkaisun alkuperän varmennus",
+      "segment": "Ohjelmistojen toimitusketju",
+      "function": "Ehkäise",
+      "referenceRaw": "IA-0001 / T1195.002",
+      "design": "Sido toimitettu versio hyväksyttyyn lähdeversioon, koontitodisteeseen ja erilliseen julkaisuhyväksyntään.",
+      "observations": "Julkaisumanifesti, koontitunniste, allekirjoitus ja hyväksyntäloki.",
+      "acceptance": "Testijulkaisu ilman vaadittua alkuperätodistetta pysähtyy hyväksyntään. Hyväksytty versio on jäljitettävissä koontiin.",
+      "role": "Julkaisuvastaava",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-14",
+      "title": "Asennetun version vertailu",
+      "segment": "Ohjelmistojen toimitusketju",
+      "function": "Havaitse",
+      "referenceRaw": "IA-0001 / T1195.002",
+      "design": "Vertaa vastaanotettua tai asennettua ohjelmistoversiota erikseen säilytettyyn hyväksyttyyn manifestiin.",
+      "observations": "Inventaario, paketin tiiviste, manifesti ja muutospyyntö.",
+      "acceptance": "Testiaineiston versioristiriita tunnistetaan. Tapaus yksilöi tuotteen, version ja siihen liittyvät kohteet.",
+      "role": "Ohjelmistojen laadunvarmistus",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-15",
+      "title": "Julkaisun jäädytys ja palautus",
+      "segment": "Ohjelmistojen toimitusketju",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "IA-0001 / T1195.002",
+      "design": "Määritä epäillyn julkaisun jakelun pysäytys, altistuneiden kohteiden tunnistus ja hyväksytty korvaava versio.",
+      "observations": "Jakeluloki, versioinventaario ja hyväksytty palautuspaketti.",
+      "acceptance": "Harjoituksessa jakelu pysäytetään ja testikohde palautetaan yhteensopivaan versioon mission määrittämässä ajassa.",
+      "role": "Julkaisuvastaava",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-16",
+      "title": "Datatuotteen alkuperäketju",
+      "segment": "Maassa käsiteltävä hyötykuormadata",
+      "function": "Ehkäise",
+      "referenceRaw": "T1565.001",
+      "design": "Kytke maassa tuotettu tietotuote vastaanottoerään, käsittelyversioon ja erikseen suojattuun tarkistustietoon.",
+      "observations": "Vastaanottoerä, tuotetunnus, tarkistustieto ja prosessointiversio.",
+      "acceptance": "Valittu testituote voidaan jäljittää raakaerään ja hyväksyttyyn prosessointiversioon.",
+      "role": "Datapalvelun omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-17",
+      "title": "Datatuotteen eheyden tarkistus",
+      "segment": "Maassa käsiteltävä hyötykuormadata",
+      "function": "Havaitse",
+      "referenceRaw": "T1565.001",
+      "design": "Vertaa tuotetta suojattuun tarkistustietoon ennen asiakasjakelua. Tallenna tarkistuksen tulos tuotetunnuksella.",
+      "observations": "Tuotetunnus, eheystarkistuksen tulos ja jakelupäätös.",
+      "acceptance": "Poikkeava testituote pysähtyy jakeluun eikä saa hyväksyttyä tilaa. Vertailutuote läpäisee tarkistuksen.",
+      "role": "Datatuotannon päivystäjä",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-18",
+      "title": "Virheellisen tuotteen korvaus",
+      "segment": "Maassa käsiteltävä hyötykuormadata",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "T1565.001",
+      "design": "Jäädytä epäluotettava tuotantoerä ja muodosta uusi tuote varmennetusta lähdeaineistosta. Kirjaa korvatun version vastaanottajat.",
+      "observations": "Erätunnus, jakelurekisteri, lähdeaineisto ja korvaavan tuotteen versio.",
+      "acceptance": "Harjoitus yksilöi kaikki testierän vastaanottajat. Korvaava versio läpäisee eheystarkistuksen ja vanha versio merkitään perutuksi.",
+      "role": "Datapalvelun omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-19",
+      "title": "Avainten käyttötarkoituksen rajaus",
+      "segment": "Salausavainten elinkaari",
+      "function": "Ehkäise",
+      "referenceRaw": "SP 800-57 Pt. 1 Rev. 5",
+      "design": "Erota testin ja lennon avaimet. Rajaa avainten käyttö roolin ja tarkoituksen mukaan.",
+      "observations": "Avainrekisteri ja käyttöpäätökset ilman avainsalaisuuksia.",
+      "acceptance": "Testiympäristön tunnisteella tehty väärän käyttötarkoituksen pyyntö hylätään ja kirjataan.",
+      "role": "Avainhallinnan omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-20",
+      "title": "Avainvaihdon tilan vertailu",
+      "segment": "Salausavainten elinkaari",
+      "function": "Havaitse",
+      "referenceRaw": "SP 800-57 Pt. 1 Rev. 5",
+      "design": "Täsmäytä voimassa olevan avaimen tunniste molemmissa päissä suunnitellun vaihdon jälkeen.",
+      "observations": "Avaintunnisteet, vaihtotapahtumat ja kontaktisuunnitelma.",
+      "acceptance": "Simuloitu ristiriita tunnistetaan seuraavassa sovitussa kontaktissa. Suunniteltu siirtymäaika huomioidaan.",
+      "role": "Komentolinkin omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-21",
+      "title": "Hallittu avaimen vaihto",
+      "segment": "Salausavainten elinkaari",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "SP 800-57 Pt. 1 Rev. 5",
+      "design": "Harjoittele vaarantuneen avaimen korvaamista luotettua palautusmenettelyä käyttäen.",
+      "observations": "Varmennettu vaihtokuittaus ja vanhan avaimen käytön hylkäys.",
+      "acceptance": "Testipenkissä uusi avain toimii, vanha hylätään siirtymän jälkeen ja komentoyhteys säilyy.",
+      "role": "Avainhallinnan omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-22",
+      "title": "Aikalähteiden riippumattomuus",
+      "segment": "Aika ja paikannus",
+      "function": "Ehkäise",
+      "referenceRaw": "IR 8323 Rev. 1",
+      "design": "Dokumentoi ensisijainen ja riippumaton vertailulähde sekä niiden yhteiset riippuvuudet.",
+      "observations": "Lähdetunnisteet, synkronoinnin tila ja poikkeamaraja.",
+      "acceptance": "Katselmuksessa lennonjohto osoittaa vertailulähteen toimintakyvyn ensisijaisen lähteen puuttuessa.",
+      "role": "Aikapalvelun omistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-23",
+      "title": "Kellopoikkeaman havaitseminen",
+      "segment": "Aika ja paikannus",
+      "function": "Havaitse",
+      "referenceRaw": "IR 8323 Rev. 1",
+      "design": "Vertaa lähteitä ja kellon epävarmuutta mission hyväksymään rajaan.",
+      "observations": "Aikaero, epävarmuus, synkronointitila ja voimassa oleva raja.",
+      "acceptance": "Testitallenteen yli rajan poikkeama avaa tapauksen. Hyväksytyllä alueella oleva vertailunäyte pysyy normaalina.",
+      "role": "Lennonjohto ja SOC",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-24",
+      "title": "Paluu luotettavaan aikaan",
+      "segment": "Aika ja paikannus",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "IR 8323 Rev. 1",
+      "design": "Määritä aikariippuvaisten toimintojen rajoitus ja uudelleenkäynnistyksen ehdot.",
+      "observations": "Aikalähteen laatutieto, komentojono ja palautushyväksyntä.",
+      "acceptance": "Simulaatiossa vanhentuneet ajoitetut tehtävät tarkistetaan ennen jatkamista ja tapahtumajärjestys voidaan perustella.",
+      "role": "Lennonjohdon päällikkö",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-25",
+      "title": "Palveluntarjoajan valtuuksien rajaus",
+      "segment": "Ulkoistettu maa-asemapalvelu",
+      "function": "Ehkäise",
+      "referenceRaw": "NIST IR 8401",
+      "design": "Rajaa palvelutilin käyttö tiettyyn missioon, yhteysikkunaan ja sovittuun tehtävään.",
+      "observations": "Sopimus, käyttöoikeusrekisteri ja käyttöpäätös.",
+      "acceptance": "Testitilin sallittu tehtävä onnistuu. Toisen mission aineiston käyttö estyy ja tapahtuma tallentuu.",
+      "role": "Maasegmentin palveluomistaja",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-26",
+      "title": "Asemaraportin täsmäytys",
+      "segment": "Ulkoistettu maa-asemapalvelu",
+      "function": "Havaitse",
+      "referenceRaw": "NIST IR 8401",
+      "design": "Täsmäytä ulkoisen aseman istuntoraportti lennonjohdon tilaamaan yhteysikkunaan.",
+      "observations": "Varaustunnus, asematunnus, istuntoloki ja vastaanottokuittaus.",
+      "acceptance": "Puuttuva tai väärään ikkunaan kohdistuva testiraportti tunnistetaan sovitussa ajassa.",
+      "role": "Maaoperaatioiden päivystäjä",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    },
+    {
+      "id": "SAT-27",
+      "title": "Palveluntarjoajan vaihto",
+      "segment": "Ulkoistettu maa-asemapalvelu",
+      "function": "Rajoita ja palauta",
+      "referenceRaw": "NIST IR 8401",
+      "design": "Harjoittele vastuunvaihtoa varapalveluun sekä päällekkäisen komentovallan estoa.",
+      "observations": "Luovutuskuittaus, uuden aseman valtuutus ja avoimien komentojen tila.",
+      "acceptance": "Simulaatiossa vain yksi asema on kerrallaan valtuutettu komentamaan. Vastuu ja avoimet komennot täsmäytetään.",
+      "role": "Lennonjohdon päällikkö",
+      "status": "Arvioimatta",
+      "evidence": null,
+      "date": null
+    }
+  ],
+  "exercises": [
+    {
+      "id": "H1",
+      "title": "Katkennut kontakti",
+      "controls": [
+        "SAT-05",
+        "SAT-06",
+        "SAT-26",
+        "SAT-27"
+      ],
+      "setup": "Kaksi tallennetta. Ensimmäinen on suunnitellusta katveesta, toisessa telemetria puuttuu varatun kontaktin aikana.",
+      "decision": "Päivystäjä avaa tapauksen vain jälkimmäisestä. Lennonjohto arvioi varayhteyden ja täsmäyttää jonon.",
+      "requiredEvidence": "Aikaleimat, perusteltu hälytyspäätös, aseman vastuunvaihto ja avoimien komentojen luettelo.",
+      "result": null
+    },
+    {
+      "id": "H2",
+      "title": "Keskeneräinen avainvaihto",
+      "controls": [
+        "SAT-04",
+        "SAT-19",
+        "SAT-20",
+        "SAT-21"
+      ],
+      "setup": "Simulaattorin maa- ja avaruussegmentit raportoivat eri avaintunnisteet siirtymäajan jälkeen.",
+      "decision": "Lennonjohto keskeyttää kyseisen komentovirran ja käynnistää hyväksytyn palautusmenettelyn.",
+      "requiredEvidence": "Uuden avaimen hyväksyntä, vanhan hylkäys ja lokista todennettava yhteyden jatkuvuus.",
+      "result": null
+    },
+    {
+      "id": "H3",
+      "title": "Ajan epävarmuus",
+      "controls": [
+        "SAT-08",
+        "SAT-22",
+        "SAT-23",
+        "SAT-24"
+      ],
+      "setup": "Testitallenteessa aikalähteet eroavat yli mission hyväksymän rajan ajoitetun tehtävän lähestyessä.",
+      "decision": "Päivystäjä merkitsee ajan epävarmaksi. Lennonjohto arvioi riippuvat tehtävät ennen jatkolupaa.",
+      "requiredEvidence": "Käytetty raja, havaintohetki, jonon tarkistus ja hyväksytty palautuspäätös.",
+      "result": null
+    },
+    {
+      "id": "H4",
+      "title": "Virheellinen datatuote",
+      "controls": [
+        "SAT-16",
+        "SAT-17",
+        "SAT-18"
+      ],
+      "setup": "Testierän yksi tuote poikkeaa suojatusta tarkistustiedosta. Erän aiempi versio on jaettu testivastaanottajille.",
+      "decision": "Datatuotanto pysäyttää jakelun, jäljittää vastaanottajat ja tuottaa korvaavan version.",
+      "requiredEvidence": "Lähde-erä, vastaanottajalista, uuden tuotteen tarkistustulos sekä vanhan version peruutus.",
+      "result": null
+    }
+  ],
+  "references": [
+    {
+      "id": "SPARTA",
+      "publisher": "The Aerospace Corporation",
+      "scope": "Uhka- ja vastatoimimatriisi",
+      "url": "https://sparta.aerospace.org/"
+    },
+    {
+      "id": "SPACE-SHIELD",
+      "publisher": "Euroopan avaruusjärjestö ESA",
+      "scope": "Täydentävä viite avaruussegmentille ja yhteyksille.",
+      "url": "https://spaceshield.esa.int/"
+    },
+    {
+      "id": "NIST IR 8401",
+      "publisher": "NIST",
+      "scope": "Maasegmentin komentaminen ja ohjaus.",
+      "url": "https://csrc.nist.gov/pubs/ir/8401/final"
+    },
+    {
+      "id": "T1078",
+      "publisher": "MITRE ATT&CK Enterprise",
+      "scope": "Valid Accounts. Sovellettu lennonjohdon maajärjestelmiin.",
+      "url": "https://attack.mitre.org/techniques/T1078/"
+    },
+    {
+      "id": "EX-0001",
+      "publisher": "SPARTA",
+      "scope": "Replay. Aiemman viestin uudelleen hyväksyminen.",
+      "url": "https://sparta.aerospace.org/technique/EX-0001"
+    },
+    {
+      "id": "DE-0002",
+      "publisher": "SPARTA",
+      "scope": "Disrupt or Deceive Downlink. Telemetrian saatavuus tai luotettavuus.",
+      "url": "https://sparta.aerospace.org/technique/DE-0002"
+    },
+    {
+      "id": "CM0034",
+      "publisher": "SPARTA",
+      "scope": "Monitor Critical Telemetry Points. Vastatoimi.",
+      "url": "https://sparta.aerospace.org/countermeasures/CM0034"
+    },
+    {
+      "id": "CM0044",
+      "publisher": "SPARTA",
+      "scope": "Cyber-safe Mode. Vastatoimi.",
+      "url": "https://sparta.aerospace.org/countermeasures/CM0044"
+    },
+    {
+      "id": "IA-0006",
+      "publisher": "SPARTA",
+      "scope": "Compromise Hosted Payload. Tarkista soveltuvuus hyötykuorman rajapintaan.",
+      "url": "https://sparta.aerospace.org/technique/IA-0006/"
+    },
+    {
+      "id": "IA-0001",
+      "publisher": "SPARTA",
+      "scope": "Compromise Supply Chain.",
+      "url": "https://sparta.aerospace.org/technique/IA-0001"
+    },
+    {
+      "id": "T1195.002",
+      "publisher": "MITRE ATT&CK Enterprise",
+      "scope": "Compromise Software Supply Chain. Sovellettu ohjelmiston toimitusketjuun.",
+      "url": "https://attack.mitre.org/techniques/T1195/002/"
+    },
+    {
+      "id": "T1565.001",
+      "publisher": "MITRE ATT&CK Enterprise",
+      "scope": "Stored Data Manipulation. Sovellettu maassa tallennettuun tietoon.",
+      "url": "https://attack.mitre.org/techniques/T1565/001/"
+    },
+    {
+      "id": "SP 800-57 Pt. 1 Rev. 5",
+      "publisher": "NIST",
+      "scope": "Avainten elinkaaren yleisohje. SAT-19–21 ovat mission omia sovelluksia.",
+      "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"
+    },
+    {
+      "id": "IR 8323 Rev. 1",
+      "publisher": "NIST",
+      "scope": "Paikannuksen, navigoinnin ja ajan palveluprofiili. SAT-22–24 käsittelevät ajan luotettavuutta.",
+      "url": "https://csrc.nist.gov/pubs/ir/8323/r1/final"
+    }
+  ]
+}

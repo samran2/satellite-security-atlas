@@ -1,0 +1,52 @@
+{
+  "recordedAt": "2026-12-09T22:22:40.563Z",
+  "browser": "Chromium 158.0.8127.108 (headless)",
+  "host": {
+    "os": "darwin",
+    "arch": "arm64",
+    "chip": "Apple M3",
+    "memoryGiB": 8
+  },
+  "cases": [
+    {
+      "label": "Paikallinen työpöytäselain",
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "quality": "auto",
+      "durationMs": 10000,
+      "measuredView": "Kiertorata-01 · Ulkopinta",
+      "targetFps": 45,
+      "medianFps": 59.9,
+      "frameP95Ms": 16.7,
+      "dragP95Ms": 10.2,
+      "renderedFramesObserved": 598,
+      "callsP95": 40,
+      "trianglesP95": 9456,
+      "transferredBytes": 610168,
+      "decodedBytes": 1463492,
+      "requests": 8,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+    },
+    {
+      "label": "Mobiiliemulaatio",
+      "width": 390,
+      "height": 844,
+      "dpr": 2,
+      "quality": "light",
+      "durationMs": 10000,
+      "measuredView": "Kiertorata-01 · Ulkopinta",
+      "targetFps": 30,
+      "medianFps": 59.9,
+      "frameP95Ms": 16.7,
+      "dragP95Ms": 27.2,
+      "renderedFramesObserved": 596,
+      "callsP95": 40,
+      "trianglesP95": 9456,
+      "transferredBytes": 609868,
+      "decodedBytes": 1463492,
+      "requests": 7,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+    }
+  ]
+}

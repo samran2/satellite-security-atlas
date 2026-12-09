@@ -1,0 +1,102 @@
+import type { Mission, Point } from './mission.ts'
+
+export const sections = ['atlas', 'matrix', 'exercises', 'worklog', 'data'] as const
+export const views = ['overview', 'exterior', 'cutaway', 'close', 'explode'] as const
+export const layers = ['structure', 'links', 'threats', 'controls'] as const
+export const matrixModes = ['controls', 'techniques'] as const
+export const frameworks = ['SPARTA', 'MITRE ATT&CK', 'ESA SPACE-SHIELD'] as const
+export const matrixFilters = ['all', 'gap', 'verified', 'not-evaluated'] as const
+
+export type Section = typeof sections[number]
+export type View = typeof views[number]
+export type Layer = typeof layers[number]
+export type Framework = typeof frameworks[number]
+export type MatrixFilter = typeof matrixFilters[number]
+export type Quality = 'auto' | 'light' | 'high'
+
+export interface CameraPose { position: Point; target: Point }
+
+export interface Route {
+  missionId: string
+  section: Section
+  view: View
+  layer: Layer
+  assetId?: string
+  scenarioId?: string
+  controlId?: string
+  exerciseId?: string
+  matrixMode: typeof matrixModes[number]
+  framework: Framework
+  filter: MatrixFilter
+  explosion: number
+  card: boolean
+}
+
+export function defaultRoute(missionId: string): Route {
+  return { missionId, section: 'atlas', view: 'exterior', layer: 'structure', matrixMode: 'controls', framework: 'SPARTA', filter: 'all', explosion: 0.68, card: true }
+}
+
+function option<T extends string>(list: readonly T[], candidate: string | null, fallback: T): T {
+  return list.find(item => item === candidate) ?? fallback
+}
+
+export function parseRoute(url: URL, missions: Mission[]): { route: Route; missing: string[] } {
+  const query = url.searchParams
+  const missing: string[] = []
+  const missionId = query.get('missio')
+  const mission = missions.find(item => item.id === missionId) ?? missions[0]
+  if (missionId && missionId !== mission.id) missing.push(missionId)
+  const base = defaultRoute(mission.id)
+  const readId = (key: string, records: { id: string }[]) => {
+    const value = query.get(key)
+    if (value && records.some(record => record.id === value)) return value
+    if (value) missing.push(value.slice(0, 60))
+    return undefined
+  }
+  const controlId = readId('suojaus', mission.controls)
+  const scenarioId = readId('tilanne', mission.scenarios)
+  const incident = mission.scenarios.find(scenario => scenario.id === scenarioId || (!scenarioId && controlId && scenario.controlIds.includes(controlId)))
+  const assetId = readId('kohde', mission.assets) ?? incident?.assetIds[0]
+  const asset = mission.assets.find(item => item.id === assetId)
+  const view = asset?.anchor.interior ? 'cutaway' : asset && asset.kind !== 'Satelliitin osa' ? 'overview' : base.view
+  const rawExplosion = query.get('hajotus')
+  const value = Number(rawExplosion)
+  return {
+    route: {
+      ...base, assetId, view: option(views, query.get('kuva'), view),
+      section: option(sections, query.get('nakymä'), base.section), layer: option(layers, query.get('kerros'), controlId ? 'controls' : scenarioId ? 'threats' : base.layer),
+      scenarioId, controlId, exerciseId: readId('harjoitus', mission.exercises),
+      matrixMode: option(matrixModes, query.get('matriisi'), base.matrixMode), framework: option(frameworks, query.get('kehys'), base.framework),
+      filter: option(matrixFilters, query.get('suodatin'), base.filter),
+      explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
+      card: query.get('kortti') !== '0',
+    },
+    missing,
+  }
+}
+
+export function routeUrl(route: Route, basePath: string, privateState = false) {
+  const baseline = defaultRoute(route.missionId)
+  if (route.missionId !== 'kiertorata-01' && !privateState) return basePath
+  const query = new URLSearchParams()
+  if (route.missionId !== 'kiertorata-01') query.set('missio', route.missionId)
+  if (route.section !== baseline.section) query.set('nakymä', route.section)
+  if (route.view !== baseline.view || route.assetId) query.set('kuva', route.view)
+  if (route.layer !== baseline.layer || route.controlId || route.scenarioId) query.set('kerros', route.layer)
+  if (route.assetId) query.set('kohde', route.assetId)
+  if (route.scenarioId) query.set('tilanne', route.scenarioId)
+  if (route.controlId) query.set('suojaus', route.controlId)
+  if (route.exerciseId) query.set('harjoitus', route.exerciseId)
+  if (route.matrixMode !== baseline.matrixMode) query.set('matriisi', route.matrixMode)
+  if (route.framework !== baseline.framework) query.set('kehys', route.framework)
+  if (route.filter !== baseline.filter) query.set('suodatin', route.filter)
+  if (route.explosion !== baseline.explosion) query.set('hajotus', String(route.explosion))
+  if (!route.card) query.set('kortti', '0')
+  return query.size ? `${basePath}?${query}` : basePath
+}
+
+export function validPose(value: unknown): value is CameraPose {
+  if (!value || typeof value !== 'object') return false
+  const pose = value as CameraPose
+  return [pose.position, pose.target].every(point => Array.isArray(point) && point.length === 3 && point.every(n => Number.isFinite(n) && Math.abs(n) < 200))
+}

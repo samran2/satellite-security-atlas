@@ -1,0 +1,45 @@
+# Aineisto ja lähteet
+
+## Tuettava XLSX-rakenne
+
+Lähtömallina on testityökirja [kiertorata-v0.2-testi.xlsx](../tests/fixtures/kiertorata-v0.2-testi.xlsx). Se muodostetaan masterpromptin JSONista komennolla `node scripts/make-xlsx-fixture.mjs`. Testirivit ovat kuvitteellisia. Arviointivälilehden rivit on järjestetty laskevasti, jotta tuonti ei riipu järjestyksestä.
+
+| Välilehti | Testityökirjan otsikot |
+| --- | --- |
+| Arviointi | Tunnus, Suojaus, Osa-alue, Tehtävä, Lähdeviite, Suunnittelu, Havainnot, Hyväksymisehto, Vastuurooli, Tila, Näyttöviite, Arviointipäivä |
+| Lähteet | Tunniste, Julkaisija, Soveltamisala, Linkki |
+| Harjoitukset | Tunnus, Harjoitus, Suojaukset, Alkutila, Päätös, Vaadittu näyttö, Tulos |
+| Korjausjono | Korjaustunnus, Suojaus, Alkuperäinen havainto, Korjaustoimi, Omistaja, Määräpäivä, Tila |
+
+Otsikoita haetaan nimen perusteella. Esimerkiksi **Suojaustunniste**, **Hallintakeino**, **Puolustustehtävä**, **Hyväksymiskriteeri**, **Arviointitila** ja **Arviointipvm** ovat tuettuja aliaksia. Arviointivälilehden rivi 7 ja sarakkeet B–M vastaavat testiversiota. **Matriisi** ja sarake N ovat johdettuja tietoja. Sarake N, makro-osat ja kaavasolujen tulokset jätetään sovelluksen arviointien ulkopuolelle.
+
+Tunnisteet yhdistävät välilehdet. `SAT-04, 19, 20, 21` laajennetaan yksittäisiksi tunnisteiksi. `IA-0006¹` säilyy näytettävänä alkuperäisarvona ja `IA-0006` toimii hakuavaimena. Excel-päivä lasketaan työkirjan 1900- tai 1904-kalenterista kalenteripäiväksi. Tuntematon lähdeviite jää tarkistettavaksi. Arvioinnit tuodaan historiatiedoiksi. Vahvistettu paikallinen todentaminen kulkee sovelluksen arviointipolun kautta.
+
+Tuonti sallii enintään 6 MiB:n tiedoston ja XLSX-paketissa enintään 32 MiB purettua aineistoa. ZIP-osien koko ja tarkistussumma tarkastetaan. Virheellinen tiedosto, kahdentunut tunniste tai hyväksymättä jätetty tuonti säilyttää paikallisen työtilan. Lähdelinkki esitetään toimivana HTTPS-osoitteena, kun sen osoitemuoto on kelvollinen. Muu arvo näytetään tekstinä tarkistettavaksi.
+
+## Lähdekehykset
+
+- SPARTA-valikoima kattaa julkaistut EX-0001-, DE-0002- ja IA-0001-taktiikkasuhteet paikallisissa sovituksissa. IA-0006:n virallinen tunniste on tarkistettu. Sen soveltaminen integroituun hyötykuormaan on luonnos. CM0034 ja CM0044 näkyvät vastatoimina. [SPARTA](https://sparta.aerospace.org/) · [EX-0001 ja Execution](https://sparta.aerospace.org/resources/OTR-2024-00993_SPARTA_DefCon2024.pdf#page=17) · [DE-0002](https://sparta.aerospace.org/technique/DE-0002) · [IA-0001](https://sparta.aerospace.org/technique/IA-0001/) · [IA-0006](https://sparta.aerospace.org/technique/IA-0006/)
+- MITRE ATT&CK Enterprisen T1078, T1195.002 ja T1565.001 koskevat tässä demossa maajärjestelmiä. Monitaktiikkainen T1078 näkyy samoilla tunnisteilla julkaisijan taktiikoissa. [T1078](https://attack.mitre.org/techniques/T1078/) · [T1195.002](https://attack.mitre.org/techniques/T1195/002/) · [T1565.001](https://attack.mitre.org/techniques/T1565/001/)
+- ESA SPACE-SHIELD on avaruus- ja linkkisegmentin viitekehys. Demomission valmiissa aineistossa ei ole vahvistettua paikallista ESA-tekniikkasovitusta. [ESA SPACE-SHIELD](https://spaceshield.esa.int/)
+- Maasegmentin, avainhallinnan ja ajan luotettavuuden viitteet ovat ohjeita. Liitteen julkaisueditiot tehdään näkyviksi tiedoissa. [NIST IR 8401](https://doi.org/10.6028/NIST.IR.8401) · [NIST SP 800-57 Part 1 Rev. 5](https://doi.org/10.6028/NIST.SP.800-57pt1r5) · [NIST IR 8323 Rev. 1](https://doi.org/10.6028/NIST.IR.8323r1)
+
+Sivut tarkistettiin 9.12.2026. Julkaisijan tieto, paikallinen sovitus ja käyttäjän arviointi näkyvät omissa kentissään. Virallisiin taktiikkasuhteisiin käytetään tarkistettua lähdevalikoimaa. Tuodut uudet viitteet näkyvät tarkistettavina, kunnes lähdevalikoima on päivitetty.
+
+## Malli ja muut assetit
+
+| Assetti | Alkuperä ja käyttö |
+| --- | --- |
+| Satelliitti ja palvelusolmut | Tähän projektiin mallinnettu proseduraalinen geometria. Muokattava lähde hakemistossa `src/scene/`. |
+| Aurinkokennot ja lämpöeriste | Projektin paikalliset CanvasTexture-generaattorit tiedostossa `src/scene/materials.ts`. |
+| Maan horisontti | [public/media/earth-limb.jpg](../public/media/earth-limb.jpg) on OpenAI ImageGenillä tätä demoa varten luotu taustakuva. JPEG-versio pienentää siirtokokoa. |
+| Inter ja IBM Plex Mono | Paikalliset fontit. SIL Open Font License 1.1. |
+| Lucide-kuvakkeet | Paikallisesti paketoitu kuvakevalikoima. Mukana projektin ISC- ja Feather-alkuperäisten osien MIT-ehdot. |
+
+Käyttöliittymän mukana jaettavien riippuvuuksien lisenssitekstit ovat [kolmannen osapuolen lisenssitiedostossa](../public/kolmannen-osapuolen-lisenssit.txt). Julkaisijan verkkosisällön käyttöehtoja sovelletaan ulkoisiin lähteisiin. Sovelluksen kuvaukset on kirjoitettu omilla sanoilla.
+
+### Taustakuvan generointiprompti
+
+OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
+
+> Generate a photorealistic wide 16:9 Earth-from-low-Earth-orbit background plate to sit behind a real-time 3D spacecraft in a refined dark astronomy application. It must contain only Earth, black space, and sparse faint pin-prick stars. Earth is on the lower left and cropped far beyond the bottom and left edges, its sweeping curved limb runs from roughly 48 percent down at the left edge, 59 percent down in the center, to 83 percent down at the right edge. The upper half is extremely dark near-black blue negative space with subdued sparse stars. Thin soft blue atmospheric fringe hugs the physically plausible curve. Below the limb, a realistically dark deep navy ocean, fine muted streaks of natural clouds, tiny distant warm European city lights toward lower left. Side-lit at the very edge, predominantly night, low key, restrained desaturated navy. Scientific documentary photograph, very realistic, atmospheric detail and subtle contrast. Keep enough contrast for a brightly lit gold and blue satellite in front. No satellite, no spacecraft, no Moon, no sun, no bloom over the center, no graphics, no charts, no text, no marks, no borders. Horizontal landscape aspect ratio.

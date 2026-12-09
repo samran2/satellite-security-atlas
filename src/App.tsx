@@ -1,0 +1,178 @@
+import { t } from './i18n.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CircleAlert, X } from 'lucide-react'
+import { demoMission } from './data/mission.ts'
+import { controlAssets } from './domain/mission.ts'
+import type { Mission, Status } from './domain/mission.ts'
+import { defaultRoute, parseRoute, routeUrl, validPose } from './domain/navigation.ts'
+import type { CameraPose, Route, Section } from './domain/navigation.ts'
+import { useWorkspace } from './domain/useWorkspace.ts'
+import { latestAssessment, missionList, statusOf } from './domain/workspace.ts'
+import type { AtlasRenderer } from './scene/renderer.ts'
+import { DataPanel } from './ui/DataPanel.tsx'
+import { Exercises, ExerciseTimeline, useExercise } from './ui/Exercises.tsx'
+import { Header } from './ui/Header.tsx'
+import { Inspector } from './ui/Inspector.tsx'
+import type { AtlasActions } from './ui/Inspector.tsx'
+import { Matrix } from './ui/Matrix.tsx'
+import { Viewport } from './ui/Viewport.tsx'
+import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.tsx'
+import type { LogTab } from './ui/Worklog.tsx'
+
+function preferredView(mission: Mission, assetId: string | undefined) {
+  const asset = mission.assets.find(item => item.id === assetId)
+  if (asset && asset.kind !== 'Satelliitin osa') return 'overview'
+  return asset?.anchor.interior ? 'cutaway' : 'exterior'
+}
+
+export default function App() {
+  const { workspace, ready, failure, update } = useWorkspace()
+  const missions = useMemo(() => missionList(workspace), [workspace])
+  const latestMissions = useRef(missions)
+  latestMissions.current = missions
+  const [navigation, setNavigation] = useState(() => parseRoute(new URL(window.location.href), [demoMission]))
+  const [logTab, setLogTab] = useState<LogTab>('assessment')
+  const [restore, setRestore] = useState<{ id: number; pose?: CameraPose }>({ id: 0 })
+  const engine = useRef<AtlasRenderer | null>(null)
+  const cardTrigger = useRef<HTMLElement | null>(null)
+  const returnFocus = useRef(false)
+  const depth = useRef(0)
+  const { route } = navigation
+  const mission = missions.find(item => item.id === route.missionId) ?? demoMission
+  const exercise = route.section === 'exercises' ? mission.exercises.find(item => item.id === route.exerciseId) : undefined
+  const player = useExercise(mission, exercise)
+
+  useEffect(() => {
+    depth.current = Number.isInteger(history.state?.kiertorataDepth) ? history.state.kiertorataDepth : 0
+    history.replaceState({ ...history.state, kiertorataDepth: depth.current }, '', location.href)
+    const pop = (event: PopStateEvent) => {
+      depth.current = Number.isInteger(event.state?.kiertorataDepth) ? event.state.kiertorataDepth : 0
+      const local = event.state?.kiertorataLocal
+      setNavigation(parseRoute(navigationUrl(local), latestMissions.current))
+      setRestore(value => ({ id: value.id + 1, pose: validPose(event.state?.pose) ? event.state.pose : undefined }))
+    }
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    setNavigation(parseRoute(navigationUrl(history.state?.kiertorataLocal), latestMissions.current))
+  }, [ready])
+
+  function navigate(next: Partial<Route>, replace = false) {
+    const state = { ...route, ...next }
+    const url = new URL(routeUrl(state, location.pathname), location.origin)
+    const requestedLanguage = new URLSearchParams(location.search).get('lang')
+    if (requestedLanguage === 'en' || requestedLanguage === 'fi') url.searchParams.set('lang', requestedLanguage)
+    const destination = `${url.pathname}${url.search}`
+    const currentUrl = `${location.pathname}${location.search}`
+    const localRoute = state.missionId === demoMission.id ? undefined : routeUrl(state, location.pathname, true)
+    const currentLocal = route.missionId === demoMission.id ? undefined : routeUrl(route, location.pathname, true)
+    if (destination !== currentUrl || localRoute !== currentLocal) {
+      const pose = engine.current?.pose()
+      if (replace) history.replaceState({ kiertorataDepth: depth.current, kiertorataLocal: localRoute, pose }, '', destination)
+      else {
+        history.replaceState({ kiertorataDepth: depth.current, kiertorataLocal: currentLocal, pose }, '', currentUrl)
+        depth.current++
+        history.pushState({ kiertorataDepth: depth.current, kiertorataLocal: localRoute }, '', destination)
+      }
+    }
+    setNavigation({ route: state, missing: [] })
+  }
+
+  function chooseExercise(id?: string) {
+    const requested: Record<string, string> = { H1: 'ground', H2: 'receiver', H3: 'clock', H4: 'payload' }
+    const exerciseAsset = id && mission.assets.find(item => item.id === requested[id])?.id
+    navigate({ section: 'exercises', exerciseId: id, assetId: exerciseAsset || route.assetId,
+      view: exerciseAsset ? preferredView(mission, exerciseAsset) : route.view, scenarioId: undefined, controlId: undefined, layer: 'structure' })
+  }
+
+  function closeCard() {
+    returnFocus.current = true
+    navigate({ card: false })
+  }
+
+  useEffect(() => {
+    if (route.card || !returnFocus.current) return
+    returnFocus.current = false
+    const trigger = cardTrigger.current
+    const available = trigger?.isConnected && !trigger.hidden && trigger.offsetParent && trigger.matches('button, a[href], input, select, [tabindex]:not([tabindex="-1"])')
+    if (available) trigger.focus({ preventScroll: true })
+    if (!available || document.activeElement !== trigger) document.querySelector<HTMLElement>('.footnote-actions .text-button')?.focus({ preventScroll: true })
+  }, [route.card])
+
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && route.card && route.section === 'atlas' && !(event.target as HTMLElement)?.matches('input,textarea,select,[contenteditable]')) closeCard()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  })
+
+  const actions: AtlasActions = {
+    selectAsset: (id, from) => {
+      cardTrigger.current = from ?? document.activeElement as HTMLElement | null
+      navigate({ section: route.section === 'exercises' ? 'exercises' : 'atlas', assetId: id, scenarioId: undefined, controlId: undefined, view: preferredView(mission, id), card: true })
+    },
+    selectScenario: id => {
+      const scenario = mission.scenarios.find(item => item.id === id)
+      if (!scenario) return
+      const assetId = route.assetId && scenario.assetIds.includes(route.assetId) ? route.assetId : scenario.assetIds[0]
+      navigate({ section: 'atlas', assetId, scenarioId: id, controlId: undefined, view: preferredView(mission, assetId), layer: 'threats', card: true })
+    },
+    selectControl: id => {
+      const linked = controlAssets(mission, id)
+      const assetId = linked.find(item => item.id === route.assetId)?.id ?? mission.scenarios.find(item => item.controlIds.includes(id))?.assetIds[0]
+      const scenarioId = mission.scenarios.find(item => item.id === route.scenarioId && item.controlIds.includes(id))?.id
+      navigate({ assetId, controlId: id, scenarioId, view: route.assetId === assetId ? route.view : preferredView(mission, assetId), layer: 'controls', card: true })
+    },
+    back: () => { if (depth.current) history.back(); else navigate({ card: true, assetId: undefined, scenarioId: undefined, controlId: undefined, view: 'exterior', layer: 'structure' }) },
+    showMatrix: id => navigate({ section: 'matrix', controlId: id ?? route.controlId, matrixMode: 'controls', filter: 'all' }),
+    showAtlas: (id, controlId) => {
+      const linked = controlId ? controlAssets(mission, controlId) : []
+      const assetId = id ?? linked.find(item => item.id === route.assetId)?.id ?? mission.scenarios.find(item => controlId && item.controlIds.includes(controlId))?.assetIds[0] ?? route.assetId
+      navigate({ section: 'atlas', assetId, controlId, scenarioId: undefined, view: preferredView(mission, assetId), layer: controlId ? 'controls' : 'structure', card: true })
+    },
+    assess: id => { setLogTab('assessment'); navigate({ section: 'worklog', controlId: id }) },
+    risk: id => { setLogTab('risk'); navigate({ section: 'worklog', scenarioId: id }) },
+    riskSummary: id => <RiskSummary workspace={workspace} missionId={mission.id} scenarioId={id} />,
+    exercise: chooseExercise,
+  }
+
+  const statusFor = (id: string): Status => statusOf(latestAssessment(workspace, mission.id, id))
+  const changeSection = (section: Section) => navigate({ section, card: true })
+  const closePanel = () => navigate({ section: 'atlas' })
+  const detail = (id: string) => <AssessmentDetails workspace={workspace} missionId={mission.id} controlId={id} />
+  const coverage = <Coverage workspace={workspace} mission={mission} />
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#workspace">{t("Siirry työtilaan")}</a>
+    <Header mission={mission} missions={missions} section={route.section} changeSection={changeSection} changeMission={id => navigate({ ...defaultRoute(id), assetId: undefined, scenarioId: undefined, controlId: undefined, exerciseId: undefined })} actions={actions} />
+    {navigation.missing.length > 0 && <div className="banner" role="status"><CircleAlert size={18} /><span>{t("Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.")}</span><button type="button" className="icon-button" aria-label={t("Sulje ilmoitus")} onClick={() => navigate({}, true)}><X size={16} /></button></div>}
+    {failure && <div className="banner" role="alert"><CircleAlert size={18} /><span>{t("Paikallinen tallennus ·")} {t(failure)}</span></div>}
+    <main id="workspace" className={`workbench workspace-${route.section} ${route.card ? 'has-card' : ''}`} tabIndex={-1}>
+      <Viewport key={mission.id} mission={mission} route={route} onSelect={actions.selectAsset} onView={view => {
+        const assetId = view === 'close' && !route.assetId ? mission.assets.find(asset => asset.kind === 'Satelliitin osa')?.id : route.assetId
+        navigate({ view, assetId })
+      }}
+        onLayer={layer => navigate({ layer, section: route.section === 'exercises' ? 'exercises' : 'atlas', card: true, scenarioId: undefined, controlId: undefined })} onExplosion={explosion => navigate({ explosion }, true)}
+        onReturn={() => { navigate({ view: 'exterior', assetId: undefined, scenarioId: undefined, controlId: undefined }); setRestore(last => ({ id: last.id + 1 })) }}
+        onOpenCard={() => navigate({ card: true, section: 'atlas' })} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
+        timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
+      {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
+      {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} />}
+      {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={logTab} chooseTab={setLogTab}
+        controlId={route.controlId} scenarioId={route.scenarioId} chooseControl={actions.selectControl} chooseScenario={id => {
+          const assetId = mission.scenarios.find(item => item.id === id)?.assetIds[0]
+          navigate({ assetId, scenarioId: id, view: preferredView(mission, assetId) })
+        }} close={closePanel} />}
+      {route.section === 'data' && <DataPanel key={mission.id} mission={mission} workspace={workspace} ready={ready} update={update} close={closePanel} />}
+      {route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} />}
+    </main>
+  </div>
+}
+
+function navigationUrl(local: unknown) {
+  return new URL(typeof local === 'string' && local.startsWith(`${location.pathname}?`) ? local : location.href, location.origin)
+}

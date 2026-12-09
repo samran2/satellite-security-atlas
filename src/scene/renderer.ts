@@ -1,0 +1,419 @@
+import {
+  ACESFilmicToneMapping, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight,
+  Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, PerspectiveCamera, Raycaster,
+  Scene, Spherical, Vector2, Vector3, WebGLRenderer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { Asset, Mission } from '../domain/mission.ts'
+import { interfaceAssets } from '../domain/mission.ts'
+import type { CameraPose, Layer, Quality, View } from '../domain/navigation.ts'
+import { createSatellite } from './satellite.ts'
+
+const homeDirection = new Vector3(0.52, 0.34, 1).normalize()
+const lineColors = { Komento: 0x7cead9, Telemetria: 0x7ec5ff, Data: 0xb9a7ff, Luottamus: 0xf3cb87, Riippuvuus: 0xa2b4c5 }
+
+interface SceneState { view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
+interface SceneEvents { select: (id: string) => void; failure: () => void; ready: () => void }
+
+export class AtlasRenderer {
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(35, 1, 0.08, 110)
+  private readonly renderer: WebGLRenderer
+  private readonly controls: OrbitControls
+  private readonly model: ReturnType<typeof createSatellite>
+  private readonly guides = new Group()
+  private readonly labels = new Map<string, HTMLButtonElement>()
+  private readonly ray = new Raycaster()
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly resizeObserver: ResizeObserver
+  private readonly compass: HTMLElement | null
+  private frame = 0
+  private rendered = 0
+  private stopped = false
+  private contextLost = false
+  private firstFrame = true
+  private autoFit = true
+  private pivot: { start: number; from: Vector3; to: Vector3; focusFrom: Vector3; focusTo: Vector3 } | null = null
+  private state: SceneState
+  private lastDrag: number | null = null
+  private pointer: { x: number; y: number; id: number } | null = null
+  private activePointers = new Set<number>()
+  private width = 1
+  private height = 1
+  private renderedMeshes: Mesh[] = []
+
+  constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private mission: Mission, state: SceneState, private events: SceneEvents) {
+    this.state = state
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: state.quality !== 'light', powerPreference: 'high-performance' })
+    if (!context) throw new Error('WebGL2 ei ole käytettävissä.')
+    this.renderer = new WebGLRenderer({ canvas, context, alpha: true })
+    this.renderer.setClearColor(0x000000, 0)
+    this.renderer.toneMapping = ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.15
+    this.model = createSatellite(mission.assets)
+    this.controls = new OrbitControls(this.camera, canvas)
+    this.controls.minDistance = 1.65
+    this.controls.maxDistance = 31
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.14
+    this.controls.rotateSpeed = 0.65
+    this.controls.zoomSpeed = 0.85
+    this.controls.addEventListener('change', this.invalidate)
+    this.controls.addEventListener('start', this.cancelPivot)
+    this.compass = host.querySelector('[data-compass-needle]')
+    this.scene.add(this.model.root, this.guides, new HemisphereLight(0xb9d7fe, 0x324764, 1.5))
+    const sun = new DirectionalLight(0xffebcc, 3.2)
+    const fill = new DirectionalLight(0x87baff, 1.42)
+    const rim = new DirectionalLight(0xb9dcff, 1.35)
+    sun.position.set(-5.4, 7.3, 5.5)
+    fill.position.set(6, -2.5, 5.6)
+    rim.position.set(3.2, 4.5, -6.1)
+    this.scene.add(sun, fill, rim)
+    for (const button of host.querySelectorAll<HTMLButtonElement>('[data-scene-pin]')) {
+      if (button.dataset.scenePin) this.labels.set(button.dataset.scenePin, button)
+    }
+    this.resizeObserver = new ResizeObserver(this.resize)
+    this.resizeObserver.observe(host)
+    this.resize()
+    this.setState(state, { immediate: true, focus: true })
+    canvas.addEventListener('pointerdown', this.down)
+    canvas.addEventListener('pointermove', this.move)
+    canvas.addEventListener('pointerup', this.up)
+    canvas.addEventListener('pointercancel', this.releasePointer)
+    canvas.addEventListener('webglcontextlost', this.lost)
+    document.addEventListener('visibilitychange', this.visibility)
+    this.motion.addEventListener('change', this.motionChanged)
+    this.motionChanged()
+  }
+
+  pose(): CameraPose {
+    return { position: this.camera.position.toArray(), target: this.controls.target.toArray() }
+  }
+
+  setState(state: SceneState, options: { focus?: boolean; pose?: CameraPose; immediate?: boolean } = {}) {
+    this.state = state
+    this.applyQuality()
+    this.layoutParts()
+    if (this.interiorVisible()) void this.model.loadInterior().then(() => {
+      if (!this.stopped) this.layoutParts()
+    }).catch(() => this.events.failure())
+    if (options.pose) {
+      this.autoFit = false
+      this.setCamera(new Vector3(...options.pose.position), new Vector3(...options.pose.target), true)
+    } else if (options.focus) {
+      this.autoFit = true
+      this.focus(options.immediate ?? false)
+    }
+    this.invalidate()
+  }
+
+  zoom(factor: number) {
+    this.cancelPivot()
+    const delta = this.camera.position.clone().sub(this.controls.target)
+    delta.setLength(Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, delta.length() * factor)))
+    this.camera.position.copy(this.controls.target).add(delta)
+    this.controls.update()
+    this.invalidate()
+  }
+
+  orbitHorizVert(horizontal: number, vertical: number) {
+    this.cancelPivot()
+    const position = new Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target))
+    position.theta += horizontal
+    position.phi = Math.min(Math.PI - 0.1, Math.max(0.1, position.phi + vertical))
+    this.camera.position.setFromSpherical(position).add(this.controls.target)
+    this.controls.update()
+    this.invalidate()
+  }
+
+  dispose() {
+    this.stopped = true
+    cancelAnimationFrame(this.frame)
+    this.resizeObserver.disconnect()
+    this.canvas.removeEventListener('pointerdown', this.down)
+    this.canvas.removeEventListener('pointermove', this.move)
+    this.canvas.removeEventListener('pointerup', this.up)
+    this.canvas.removeEventListener('pointercancel', this.releasePointer)
+    this.canvas.removeEventListener('webglcontextlost', this.lost)
+    document.removeEventListener('visibilitychange', this.visibility)
+    this.motion.removeEventListener('change', this.motionChanged)
+    this.controls.dispose()
+    this.disposeGuides()
+    this.model.dispose()
+    this.renderer.dispose()
+    if (!this.contextLost) this.renderer.forceContextLoss()
+    for (const label of this.labels.values()) label.hidden = true
+  }
+
+  private resize = () => {
+    const oldAspect = this.camera.aspect
+    this.width = Math.max(this.host.clientWidth, 1)
+    this.height = Math.max(this.host.clientHeight, 1)
+    this.camera.aspect = this.width / this.height
+    this.camera.updateProjectionMatrix()
+    this.applyQuality()
+    if (this.autoFit && !this.firstFrame && Math.abs(oldAspect - this.camera.aspect) > 0.38 && !this.state.assetId) this.focus(true)
+    this.invalidate()
+  }
+
+  private applyQuality() {
+    const { quality } = this.state
+    const cap = quality === 'light' ? 1 : quality === 'high' ? 1.85 : this.width < 600 ? 1.22 : 1.5
+    const ratio = Math.min(window.devicePixelRatio || 1, cap)
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
+    if (this.canvas.width !== Math.floor(this.width * ratio) || this.canvas.height !== Math.floor(this.height * ratio)) {
+      this.renderer.setSize(this.width, this.height, false)
+    }
+  }
+
+  private interiorVisible() {
+    return this.state.view === 'cutaway' || this.state.view === 'explode' || (this.state.view === 'close' && this.model.parts.get(this.state.assetId ?? '')?.asset.anchor.interior)
+  }
+
+  private layoutParts() {
+    const { view, assetId, layer, explosion } = this.state
+    const cutaway = this.interiorVisible()
+    this.model.skin.visible = !cutaway || view === 'explode'
+    this.model.skin.position.set(0, 0, view === 'explode' ? -1.05 * explosion : 0)
+    const links = layer === 'links' && assetId ? interfaceAssets(this.mission, assetId) : []
+    const linkIds = new Set(links.flatMap(link => [link.from, link.to]))
+    for (const part of this.model.parts.values()) {
+      const { id, kind } = part.asset
+      part.node.position.copy(part.center).addScaledVector(part.direction, view === 'explode' ? explosion : 0)
+      if (kind !== 'Satelliitin osa') {
+        part.node.visible = view === 'overview' || id === assetId || linkIds.has(id)
+      } else {
+        part.node.visible = part.asset.anchor.interior ? Boolean(cutaway) : true
+        if (cutaway && view !== 'explode' && (id === 'optics' || id === 'thermal') && id !== assetId) part.node.visible = false
+      }
+    }
+    this.scene.updateMatrixWorld(true)
+    this.renderedMeshes = []
+    this.model.root.traverseVisible(object => {
+      if (object instanceof Mesh && object.visible) this.renderedMeshes.push(object)
+    })
+    this.disposeGuides()
+    for (const link of links) {
+      const from = this.anchor(link.from)
+      const to = this.anchor(link.to)
+      if (from && to) this.addGuide(from, to, lineColors[link.kind], true)
+    }
+    const selected = this.model.parts.get(assetId ?? '')
+    if (selected) {
+      const world = this.anchor(selected.asset.id)
+      if (world) {
+        this.addReticle(world)
+        if (view === 'explode' && selected.direction.lengthSq() > 0) {
+          const original = this.model.root.localToWorld(selected.center.clone().add(selected.marker))
+          this.addGuide(original, world, 0xf2da9c, false)
+        }
+      }
+    }
+    this.invalidate()
+  }
+
+  private anchor(id: string) {
+    const part = this.model.parts.get(id)
+    return part?.node.localToWorld(part.marker.clone())
+  }
+
+  private disposeGuides() {
+    for (const object of this.guides.children) if (object instanceof Line) {
+      object.geometry.dispose()
+      object.material.dispose()
+    }
+    this.guides.clear()
+  }
+
+  private addGuide(from: Vector3, to: Vector3, color: number, arrow: boolean) {
+    const line = new Line(new BufferGeometry().setFromPoints([from, to]), new LineDashedMaterial({ color, dashSize: 0.13, gapSize: 0.08, opacity: 0.72, transparent: true, depthWrite: false }))
+    line.computeLineDistances()
+    this.guides.add(line)
+    if (!arrow) return
+    const dir = to.clone().sub(from).normalize()
+    const side = dir.clone().cross(new Vector3(0, 1, 0)).normalize().multiplyScalar(0.085)
+    const end = from.clone().lerp(to, 0.8)
+    const tail = end.clone().addScaledVector(dir, -0.18)
+    this.guides.add(new Line(new BufferGeometry().setFromPoints([tail.clone().add(side), end, tail.sub(side)]), new LineBasicMaterial({ color })))
+  }
+
+  private addReticle(at: Vector3) {
+    const corners: Vector3[] = []
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      corners.push(new Vector3(x * 0.15, y * 0.074, 0), new Vector3(x * 0.15, y * 0.15, 0))
+      corners.push(new Vector3(x * 0.15, y * 0.15, 0), new Vector3(x * 0.074, y * 0.15, 0))
+    }
+    const reticle = new LineSegments(new BufferGeometry().setFromPoints(corners), new LineBasicMaterial({ color: new Color('#a0ffeb'), depthTest: false, transparent: true, opacity: 0.85 }))
+    reticle.position.copy(at)
+    reticle.name = 'reticle'
+    this.guides.add(reticle)
+  }
+
+  private focus(immediate: boolean) {
+    const { view, assetId } = this.state
+    const part = this.model.parts.get(assetId ?? '')
+    const target = new Vector3(0.39, view === 'overview' ? -0.4 : 0.1, 0)
+    let distance = Math.max(11.9, 14.15 / this.camera.aspect)
+    if (view === 'overview') distance *= 1.22
+    if (view === 'explode') distance *= 1.13
+    if (view === 'cutaway') distance *= part ? 0.88 : 0.95
+    if (part && part.asset.kind !== 'Satelliitin osa') {
+      target.lerp(part.node.getWorldPosition(new Vector3()), 0.48)
+      distance *= 1.14
+    } else if (part && view !== 'overview' && view !== 'explode') {
+      const center = part.node.getWorldPosition(new Vector3())
+      if (view === 'close') {
+        target.copy(center)
+        distance = part.asset.id === 'wings' ? distance : Math.max(2.85, 3.15 / this.camera.aspect)
+      } else {
+        target.lerp(center, 0.58)
+        if (view !== 'cutaway') distance *= 0.9
+      }
+    }
+    const direction = view === 'cutaway' ? new Vector3(0.27, 0.44, 1).normalize() : homeDirection
+    this.setCamera(direction.clone().multiplyScalar(distance).add(target), target, immediate)
+  }
+
+  private setCamera(position: Vector3, target: Vector3, immediate: boolean) {
+    if (immediate || this.firstFrame || this.motion.matches) {
+      this.pivot = null
+      this.camera.position.copy(position)
+      this.controls.target.copy(target)
+      this.controls.update()
+      return
+    }
+    this.pivot = { start: performance.now(), from: this.camera.position.clone(), to: position, focusFrom: this.controls.target.clone(), focusTo: target }
+    this.canvas.dataset.cameraMotion = 'moving'
+  }
+
+  private cancelPivot = () => { this.pivot = null; this.autoFit = false }
+
+  private invalidate = () => {
+    if (!this.frame && !this.stopped && !this.contextLost && !document.hidden) this.frame = requestAnimationFrame(this.draw)
+  }
+
+  private draw = (t: number) => {
+    this.frame = 0
+    if (this.stopped || document.hidden) return
+    if (this.pivot) {
+      const step = Math.min(1, (t - this.pivot.start) / 490)
+      const weight = 1 - (1 - Math.max(0, step)) ** 3
+      this.camera.position.lerpVectors(this.pivot.from, this.pivot.to, weight)
+      this.controls.target.lerpVectors(this.pivot.focusFrom, this.pivot.focusTo, weight)
+      if (step === 1) this.pivot = null
+      else this.invalidate()
+    }
+    this.controls.update()
+    this.guides.getObjectByName('reticle')?.quaternion.copy(this.camera.quaternion)
+    this.updateLabels()
+    if (this.compass) this.compass.style.transform = `rotate(${Math.round(-this.controls.getAzimuthalAngle() * 180 / Math.PI)}deg)`
+    this.renderer.render(this.scene, this.camera)
+    this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : 'idle'
+    this.canvas.dataset.frameCount = String(++this.rendered)
+    this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls)
+    this.canvas.dataset.triangles = String(this.renderer.info.render.triangles)
+    if (this.lastDrag !== null) {
+      this.canvas.dataset.dragDelay = String(Math.max(0, performance.now() - this.lastDrag))
+      this.canvas.dataset.dragFrame = String(this.rendered)
+      this.lastDrag = null
+    }
+    if (this.firstFrame) {
+      this.firstFrame = false
+      this.events.ready()
+    }
+  }
+
+  private updateLabels() {
+    const { assetId, view, layer, related } = this.state
+    const links = layer === 'links' && assetId ? interfaceAssets(this.mission, assetId) : []
+    const defaultPins = this.mission.assets.filter(asset => asset.defaultPin).map(asset => asset.id)
+    const candidates = assetId
+      ? [assetId, ...links.flatMap(link => [link.from, link.to]), ...(related ?? []), ...(view === 'cutaway' ? ['receiver', 'flight', 'power', 'payload'] : [])]
+      : view === 'overview' ? ['antenna', 'ground', 'backup', 'mcc', 'customer'] : view === 'cutaway' ? ['receiver', 'flight', 'power', 'payload'] : ['antenna', 'optics', ...defaultPins].filter(id => defaultPins.includes(id))
+    const active = new Set<string>()
+    const used: { x: number; y: number }[] = []
+    for (const id of new Set(candidates)) {
+      if (active.size >= 5) break
+      const part = this.model.parts.get(id)
+      const button = this.labels.get(id)
+      const world = this.anchor(id)
+      if (!button || !world || !part?.node.visible) continue
+      const position = world.clone().project(this.camera)
+      const x = (1 + position.x) * this.width * 0.5
+      const y = (1 - position.y) * this.height * 0.5
+      if (position.z < -1 || position.z > 1 || x < 42 || x > this.width - 30 || y < 72 || y > this.height - 70) continue
+      if (used.some(point => Math.abs(point.x - x) < 154 && Math.abs(point.y - y) < 44)) continue
+      if (id !== assetId && this.occluded(part.asset, world)) continue
+      active.add(id)
+      used.push({ x, y })
+      button.dataset.side = x > this.width - 185 ? 'left' : 'right'
+      button.style.setProperty('--pin-x', `${Math.round(x)}px`)
+      button.style.setProperty('--pin-y', `${Math.round(y)}px`)
+      button.hidden = false
+    }
+    for (const [id, label] of this.labels) if (!active.has(id)) label.hidden = true
+  }
+
+  private occluded(asset: Asset, point: Vector3) {
+    const toward = point.clone().sub(this.camera.position)
+    const distance = toward.length()
+    this.ray.set(this.camera.position, toward.normalize())
+    return this.ray.intersectObjects(this.renderedMeshes, false).some(hit => hit.distance < distance - 0.11 && this.owner(hit.object) !== asset.id)
+  }
+
+  private owner(object: { userData: Record<string, unknown>; parent: typeof object | null }): string | undefined {
+    for (let node: typeof object | null = object; node; node = node.parent) if (typeof node.userData.assetId === 'string') return node.userData.assetId
+    return undefined
+  }
+
+  private down = (event: PointerEvent) => {
+    this.activePointers.add(event.pointerId)
+    this.pointer = this.activePointers.size === 1 && event.button === 0 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null
+  }
+
+  private move = (event: PointerEvent) => {
+    if (event.buttons || this.activePointers.size) this.lastDrag = event.timeStamp
+    if (this.pointer && Math.hypot(event.clientX - this.pointer.x, event.clientY - this.pointer.y) > 5) this.pointer = null
+  }
+
+  private releasePointer = (event: PointerEvent) => {
+    this.activePointers.delete(event.pointerId)
+    this.pointer = null
+  }
+
+  private up = (event: PointerEvent) => {
+    const shouldPick = this.pointer?.id === event.pointerId && this.activePointers.size === 1
+    this.releasePointer(event)
+    if (!shouldPick) return
+    const bounds = this.canvas.getBoundingClientRect()
+    this.ray.setFromCamera(new Vector2((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1), this.camera)
+    const surfaces = this.ray.intersectObjects(this.renderedMeshes, false)
+    const volumes = [...this.model.parts.values()].filter(part => part.node.visible && part.asset.id !== 'bus' && part.asset.id !== 'wings').map(part => part.hit)
+    const volume = this.ray.intersectObjects(volumes, false)[0]
+    const surface = surfaces[0]
+    const hit = volume && (!surface || volume.distance + 0.18 < surface.distance) ? volume : surface
+    const id = hit && this.owner(hit.object)
+    if (id) this.events.select(id)
+  }
+
+  private visibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.frame)
+      this.frame = 0
+    } else this.invalidate()
+  }
+
+  private lost = (event: Event) => {
+    event.preventDefault()
+    this.contextLost = true
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
+    this.events.failure()
+  }
+
+  private motionChanged = () => {
+    this.controls.enableDamping = !this.motion.matches
+    if (this.motion.matches && this.pivot) this.setCamera(this.pivot.to, this.pivot.focusTo, true)
+    this.invalidate()
+  }
+}

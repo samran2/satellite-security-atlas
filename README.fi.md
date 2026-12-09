@@ -1,0 +1,47 @@
+# Kiertorata
+
+[Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/)
+
+Kiertorata on suomenkielinen 3D-atlas kuvitteellisen optisen kaukokartoitusmission kyberturvallisuuden arviointiin. Atlaksessa voi tarkastella satelliitin osia ja sen maa-asemia, tutkia uhkatilanteita matriisissa, harjoitella päätöksiä sekä pitää paikallista arviointi- ja korjausjonoa. Lähtöaineisto sisältää 27 suojausta, 12 uhkatilannetta ja harjoitukset H1–H4.
+
+## Käynnistys
+
+Käytä Node.js 24:ää ja npm:ää. Asennuksen jälkeen sovellus toimii paikallisilla resursseilla selaimessa.
+
+```sh
+npm ci --ignore-scripts
+npm run dev
+```
+
+Avaa Viten ilmoittama osoite, oletuksena [http://127.0.0.1:5173](http://127.0.0.1:5173). Kehitys- ja esikatselupalvelimet käyttävät eri portteja. Selaimen arvioinnit tallentuvat sen osoitteen ja profiilin yhteyteen, jossa ne on kirjattu. Siirrä työtilasi toiseen osoitteeseen **Aineisto**-näkymän JSON-varmuuskopiolla.
+
+```sh
+npm run build
+npm run preview
+```
+
+## Viiden minuutin demo
+
+1. Valitse antennin 3D-nimilappu **Komentolinkki** ja avaa **Komentovastaanotin** leikkauskuvassa. Kierrä kohdetta vetämällä tai nuolinäppäimillä 3D-näkymän ollessa fokuksessa.
+2. Avaa **Aiemman komennon toistuminen**, valitse **SAT-04** ja lue tuoreustarkistuksen hyväksymisehto. Avaa suojausmatriisi ja palaa **Näytä 3D:ssä** -toiminnolla tai selaimen Takaisin-painikkeella.
+3. Avaa **Harjoitukset → H2 Keskeneräinen avainvaihto**. Käytä näkymän alareunan aikajanaa. Vertaile molempien päiden havaintoja ja kirjaa päätös sekä perustelu. Tallenna harjoitusmuistio tulosten tarkistamisen jälkeen.
+4. Avaa **Arvioinnit**, valitse SAT-04 ja kirjaa kuvitteellinen puute. Lisää korjausjonoon havainto, omistaja ja korjaustoimi. Selaimen päivitys säilyttää tiedot.
+5. Kirjaa korjaustoimelle uusintatesti. **Avaa arviointi uusintatestistä** täyttää arviointilomakkeen näyttötiedot. Tallenna arvio ja vahvista todentaminen erillisessä toiminnossa, jos hyväksymisehto täyttyy. Tarkista SAT-04:n tila ja kattavuus matriisista.
+
+## Testit
+
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm run test:perf -- docs/suorituskyky.json
+```
+
+Jos käytät asennettua Google Chromea, aseta `PLAYWRIGHT_CHROME_CHANNEL=chrome` selain- ja suorituskykykomentojen eteen. Käytä Playwrightin testien kanssa samaa tuotantokäännöstä. Testisovellus käyttää porttia 4173 ja mittaus porttia 4175. Sulje mahdollinen aiempi esikatselu tai varmista, että se palvelee samaa käännöstä.
+
+- [Julkaisukokeet, mittaukset ja kuvakaappaukset](docs/julkaisukoe.md)
+- [Arkkitehtuuri, mallin muokkaus ja uuden mission lisääminen](docs/arkkitehtuuri.md)
+- [XLSX-tuonti, lähteet ja mallin aineistot](docs/aineisto.md)
+- [Kolmannen osapuolen lisenssit](public/kolmannen-osapuolen-lisenssit.txt)
+- [Masterprompti](Satelliitti_3D_Codex_master_prompt_FI.md)

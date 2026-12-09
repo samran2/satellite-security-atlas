@@ -1,0 +1,163 @@
+import { t } from '../i18n.ts'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import { Box, ChevronDown, CircleHelp, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Minus, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
+import type { Mission } from '../domain/mission.ts'
+import type { CameraPose, Layer, Quality, Route, View } from '../domain/navigation.ts'
+import type { AtlasRenderer } from '../scene/renderer.ts'
+
+const layerOptions = [
+  { id: 'structure', label: 'Rakenne', icon: Box },
+  { id: 'links', label: 'Yhteydet', icon: Link2 },
+  { id: 'threats', label: 'Uhkat ja riskit', icon: TriangleAlert },
+  { id: 'controls', label: 'Suojaukset', icon: Shield },
+] as const
+
+const viewOptions = [
+  { id: 'overview', label: 'Missio', icon: Globe2 },
+  { id: 'exterior', label: 'Ulkopinta', icon: Box },
+  { id: 'cutaway', label: 'Leikkaus', icon: ScanLine },
+  { id: 'close', label: 'Lähikuva', icon: Focus },
+  { id: 'explode', label: 'Räjäytys', icon: Layers3 },
+] as const
+
+interface Props {
+  mission: Mission
+  route: Route
+  onSelect: (id: string, from?: HTMLElement) => void
+  onView: (view: View) => void
+  onLayer: (layer: Layer) => void
+  onExplosion: (value: number) => void
+  onReturn: () => void
+  onOpenCard: () => void
+  engine: RefObject<AtlasRenderer | null>
+  restore: { id: number; pose?: CameraPose }
+  restoreSlider: boolean
+  timeline?: ReactNode
+}
+
+export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, engine, restore, restoreSlider, timeline }: Props) {
+  const host = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [quality, setQuality] = useState<Quality>('auto')
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [generation, setGeneration] = useState(0)
+  const [help, setHelp] = useState(() => {
+    try { return localStorage.getItem('kiertorata-opaste') !== 'nähty' } catch { return true }
+  })
+  const scenario = mission.scenarios.find(item => item.id === route.scenarioId)
+  const related = scenario?.assetIds
+  const current = useRef({ route, onSelect, quality, restore, related })
+  current.current = { route, onSelect, quality, restore, related }
+  const sceneSignature = JSON.stringify([mission.id, mission.assets, mission.interfaces])
+  const sceneMission = useRef(mission)
+  sceneMission.current = mission
+  const selected = mission.assets.find(asset => asset.id === route.assetId)
+  const last = useRef<{ view?: View; asset?: string; restore: number }>({ restore: -1 })
+
+  useEffect(() => {
+    const surface = host.current
+    const target = canvas.current
+    if (!surface || !target) return
+    let active = true
+    setStatus('loading')
+    void import('../scene/renderer.ts').then(({ AtlasRenderer }) => {
+      if (!active) return
+      const snapshot = current.current
+      const instance = new AtlasRenderer(target, surface, sceneMission.current, {
+        ...snapshot.route, quality: snapshot.quality, related: snapshot.related,
+      }, {
+        select: id => current.current.onSelect(id),
+        ready: () => setStatus('ready'),
+        failure: () => setStatus('failed'),
+      })
+      engine.current = instance
+      if (snapshot.restore.pose) instance.setState({ ...snapshot.route, quality: snapshot.quality, related: snapshot.related }, { pose: snapshot.restore.pose })
+    }).catch(() => { if (active) setStatus('failed') })
+    return () => { active = false; engine.current?.dispose(); engine.current = null }
+  }, [sceneSignature, generation, engine])
+
+  useEffect(() => {
+    const snapshot = current.current
+    const previous = last.current
+    const focus = route.assetId !== previous.asset || route.view !== previous.view || restore.id !== previous.restore
+    engine.current?.setState({ ...snapshot.route, quality, related }, { focus, pose: restore.id === previous.restore ? undefined : restore.pose })
+    last.current = { asset: route.assetId, view: route.view, restore: restore.id }
+  }, [engine, route, quality, related, restore])
+
+  const dismissHelp = () => {
+    setHelp(false)
+    try { localStorage.setItem('kiertorata-opaste', 'nähty') } catch { /* The guide can still be closed in this session. */ }
+  }
+
+  return (
+    <section className="stage" aria-label={t("Mission 3D-näkymä")} data-render-state={status}>
+      <div className="sky" aria-hidden="true" />
+      <div className="scene-host" ref={host}>
+        <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t("Kierrettävä 3D-satelliitti")}
+          aria-description={t("Kierrä nuolilla ja zoomaa plus- tai miinusnäppäimellä. Kohdeluettelo on mission tietokortissa.")}
+          className={status === 'failed' ? 'canvas-failed' : undefined} onKeyDown={event => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-'].includes(event.key)) event.preventDefault()
+            const step = 0.12
+            if (event.key === '+') engine.current?.zoom(0.86)
+            if (event.key === '-') engine.current?.zoom(1.16)
+            if (event.key.startsWith('Arrow')) engine.current?.orbitHorizVert(event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0, event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)
+          }} />
+        {mission.assets.map(asset => (
+          <button key={asset.id} data-scene-pin={asset.id} aria-label={t('Valitse 3D:ssä {asset}', { asset: t(asset.name) })} hidden
+            className={`scene-pin ${asset.id === route.assetId ? 'selected' : ''} ${asset.kind === 'Maa-asema' ? 'station-pin' : ''}`}
+            onClick={event => onSelect(asset.id, event.currentTarget)}>
+            <span className="pin-dot" aria-hidden="true" />
+            <span className="pin-text">{t(asset.short)}</span>
+          </button>
+        ))}
+        <div className="orientation" title={t("Mallin suunta")} aria-hidden="true"><Compass size={39} strokeWidth={0.9} /><span data-compass-needle="" /></div>
+      </div>
+
+      <div className="stage-title">
+        <div className="mode-label"><span className="live-dot" /> {t(route.view === 'overview' ? 'Koko missio' : 'Satelliittinäkymä')}</div>
+        <h1>{t(mission.name)}</h1>
+        <p>{t(mission.payload)} <span aria-hidden="true">·</span> LEO</p>
+      </div>
+
+      <div className="stage-left" aria-label={t("Tietokerrokset ja kameran työkalut")}>
+        <div role="group" aria-label={t("Tietokerrokset")} className="vertical-tools">
+          {layerOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className="tool-icon" title={t(label)} aria-label={t(label)} aria-pressed={route.layer === id} onClick={() => onLayer(id)}><Icon size={18} /></button>)}
+        </div>
+        {status !== 'failed' && (
+          <div role="group" aria-label={t("Kamera")} className="vertical-tools">
+            <button type="button" className="tool-icon" title={t("Lähennä")} aria-label={t("Lähennä")} onClick={() => engine.current?.zoom(0.82)}><Plus size={18} /></button>
+            <button type="button" className="tool-icon" title={t("Loitonna")} aria-label={t("Loitonna")} onClick={() => engine.current?.zoom(1.22)}><Minus size={18} /></button>
+            <button type="button" className="tool-icon" title={t("Takaisin satelliittiin")} aria-label={t("Takaisin satelliittiin")} onClick={onReturn}><Crosshair size={17} /></button>
+          </div>
+        )}
+      </div>
+
+      {status === 'failed' && <div className="no-webgl" role="status"><Box size={28} /><h2>{t("3D-näkymä ei ole käytettävissä")}</h2><p>{t("Kohteet ovat käytettävissä luettelossa.")}</p><div className="button-row"><button className="button" type="button" onClick={() => { setQuality('light'); setGeneration(value => value + 1) }}><RotateCcw size={15} />{t("Yritä uudelleen")}</button><button className="button primary" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button></div></div>}
+      {status === 'loading' && <p className="scene-loading" role="status">{t("Ladataan satelliittia…")}</p>}
+
+      {help && !timeline && status !== 'failed' && <aside className="quick-guide" aria-label={t("3D-pikaopaste")}><CircleHelp size={17} /><span>{t("Vedä kiertääksesi. Lähennä rullalla tai nipistämällä. Valitse osa napauttamalla.")}</span><button type="button" className="icon-button" aria-label={t("Sulje opaste")} onClick={dismissHelp}><X size={15} /></button></aside>}
+
+      {(status !== 'failed' || timeline) && (
+        <div className="stage-bottom">
+          {timeline ?? <>
+          {route.view === 'explode' && <label className="explosion-slider"><span>{t("Osien etäisyys")}</span><input aria-label={t("Osien etäisyys")} type="range" min="0" max="100" value={Math.round(route.explosion * 100)} onChange={event => onExplosion(Number(event.target.value) / 100)} /><output>{Math.round(route.explosion * 100)} %</output></label>}
+          <div className="view-toggle" role="group" aria-label={t("Kuvaustila")}>
+            {viewOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={route.view === id} title={t(label)} onClick={() => onView(id)}><Icon size={15} /><span>{t(label)}</span></button>)}
+          </div>
+          </>}
+        </div>
+      )}
+
+      <div className="stage-footnote">
+        <span className="stage-key"><span className="mini-cross" aria-hidden="true">⊕</span> {t(selected?.short ?? 'Havainnollinen malli')}</span>
+        <div className="footnote-actions">
+          {!route.card && <button className="text-button" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button>}
+          <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>
+          {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">{t("Tarkka")}</option></select><ChevronDown size={12} /></label>}
+        </div>
+      </div>
+      {restoreSlider && <span className="sr-only" role="status">{t("Kameran ja suodatinten tila palautettu.")}</span>}
+    </section>
+  )
+}

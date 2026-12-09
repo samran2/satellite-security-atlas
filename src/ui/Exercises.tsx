@@ -1,0 +1,104 @@
+import { t } from '../i18n.ts'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Clock3, Crosshair, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react'
+import { decide, initialExerciseState, makeTimeline, seek } from '../domain/exercise.ts'
+import type { Exercise, Mission } from '../domain/mission.ts'
+import type { ExerciseRun, Workspace } from '../domain/schema.ts'
+import type { UpdateWorkspace } from '../domain/useWorkspace.ts'
+
+export function useExercise(mission: Mission, exercise: Exercise | undefined) {
+  const [seed, setSeed] = useState(1842)
+  const [state, setState] = useState(initialExerciseState)
+  const [playing, setPlaying] = useState(false)
+  const [resetCount, setResetCount] = useState(0)
+  const timeline = useMemo(() => exercise && makeTimeline(exercise, seed, new Set(mission.assets.map(asset => asset.id)), mission.id === 'kiertorata-01'), [mission, exercise, seed])
+  const atGate = Boolean(timeline && state.index === timeline.gate && !state.decision)
+  const complete = Boolean(timeline && state.decision && state.index === timeline.events.length - 1)
+
+  useEffect(() => { setState(initialExerciseState); setPlaying(false) }, [exercise?.id, mission.id, seed])
+  useEffect(() => {
+    if (!playing || !timeline || atGate || complete) return
+    const id = window.setInterval(() => {
+      if (!document.hidden) setState(previous => seek(timeline, previous, previous.index + 1))
+    }, 1750)
+    return () => window.clearInterval(id)
+  }, [playing, timeline, atGate, complete])
+  useEffect(() => { if (atGate || complete) setPlaying(false) }, [atGate, complete])
+
+  return {
+    seed, setSeed, timeline, state, playing, atGate, complete, resetCount,
+    toggle: () => setPlaying(value => !value),
+    seek: (index: number) => { if (timeline) { setPlaying(false); setState(previous => seek(timeline, previous, index)) } },
+    choose: (id: string) => { if (timeline) setState(previous => decide(timeline, previous, id)) },
+    reset: () => { setState(initialExerciseState); setPlaying(false); setResetCount(value => value + 1) },
+  }
+}
+
+type Player = ReturnType<typeof useExercise>
+
+function clock(iso: string) { return `${iso.slice(11, 19)} UTC` }
+
+export function ExerciseTimeline({ player }: { player: Player }) {
+  const { timeline, state, atGate, complete } = player
+  if (!timeline) return null
+  return <div className="timeline" aria-label={t("Harjoituksen aikajana")}>
+    <button className="icon-button" type="button" title={t("Aloita harjoitus alusta")} aria-label={t("Aloita harjoitus alusta")} onClick={player.reset}><RotateCcw size={15} /></button>
+    <button className="icon-button" type="button" aria-label={t("Edellinen tapahtuma")} disabled={state.index === 0} onClick={() => player.seek(state.index - 1)}><SkipBack size={15} /></button>
+    <button className="icon-button play-button" type="button" aria-label={t(player.playing ? 'Tauota harjoitus' : 'Toista harjoitus')} disabled={atGate || complete} onClick={player.toggle}>{player.playing ? <Pause size={16} /> : <Play size={16} />}</button>
+    <button className="icon-button" type="button" aria-label={t("Seuraava tapahtuma")} disabled={atGate || complete} onClick={() => player.seek(state.index + 1)}><SkipForward size={15} /></button>
+    <input type="range" aria-label={t("Harjoituksen tapahtuma")} min={0} max={timeline.events.length - 1} value={state.index} onChange={event => player.seek(Number(event.target.value))} />
+    <output className="mono">{state.index + 1}/{timeline.events.length}</output>
+  </div>
+}
+
+export function Exercises({ mission, exercise, player, workspace, update, choose, focus, close }: {
+  mission: Mission; exercise?: Exercise; player: Player; workspace: Workspace; update: UpdateWorkspace;
+  choose: (id?: string) => void; focus: (id: string) => void; close: () => void;
+}) {
+  const [reason, setReason] = useState('')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const { timeline, state, complete } = player
+  const decision = timeline?.decisions.find(item => item.id === state.attempted)
+  const events = timeline?.events ?? []
+  const event = events[state.index]
+  const reports = workspace.runs.filter(run => run.missionId === mission.id && (!exercise || run.exerciseId === exercise.id)).toReversed()
+
+  useEffect(() => { setReason(''); setMessage('') }, [exercise?.id, mission.id, player.seed, player.resetCount])
+
+  async function save() {
+    if (!exercise || !timeline || !complete || !reason.trim() || !decision?.accepted) return
+    setSaving(true)
+    setMessage('')
+    const report: ExerciseRun = {
+      id: crypto.randomUUID(), missionId: mission.id, exerciseId: exercise.id, seed: timeline.seed, completedAt: new Date().toISOString(),
+      decision: decision.label, reason: reason.trim(), events: timeline.events,
+    }
+    try { await update(previous => ({ ...previous, runs: [...previous.runs, report] })); setMessage('Harjoitusmuistio tallennettu paikallisesti.') }
+    catch (error) { setMessage(error instanceof Error ? error.message : 'Muistion tallennus epäonnistui.') }
+    finally { setSaving(false) }
+  }
+
+  return <aside className="side-panel operational-panel" aria-label={t("Harjoitukset")}>
+    <div className="panel-top"><div className="panel-heading"><Clock3 size={17} />{t("Harjoitukset")}</div><button type="button" className="icon-button" aria-label={t("Sulje harjoitukset")} onClick={close}><X size={18} /></button></div>
+    <div className="panel-scroll workspace-content">
+      {!exercise || !timeline ? <><div className="workspace-heading"><h2>{t("Mission harjoitukset")}</h2><p>{t("Harjoittele päätöksiä synteettisillä tapahtumilla.")}</p></div><div className="exercise-grid">
+        {mission.exercises.map(item => <button key={item.id} className="exercise-start" type="button" onClick={() => choose(item.id)}><span className="mono">{item.id}</span><strong>{t(item.title)}</strong><small>{item.controls.join(' · ')}</small><ArrowRight size={17} /></button>)}
+      </div></> : <>
+        <button type="button" className="text-button" onClick={() => choose()}><ArrowLeft size={15} />{t("Kaikki harjoitukset")}</button>
+        <div className="workspace-heading exercise-heading"><span className="tag">{exercise.id}{t("· Simulaatio")}</span><h2>{t(exercise.title)}</h2><p>{t(exercise.setup)}</p></div>
+        <div className="exercise-meta"><label>{t("Siemen")}<input aria-label={t("Harjoituksen siemen")} type="number" min="1" max="2147483647" value={player.seed} onChange={e => { if (e.target.validity.valid && e.target.value) player.setSeed(Number(e.target.value)) }} /></label><span className="mono">{exercise.controls.join(' / ')}</span></div>
+        {event && <section className="event-card" aria-label={t("Valittu harjoitustapahtuma")}><div className="card-title-row"><span className="tag">{t(event.phase)}</span><span className={`tag quality-${event.quality}`}>{t(event.quality)}</span></div><h3>{t(event.source)}</h3><p>{t(event.text)}</p>
+          <dl className="detail-grid"><div><dt>{t("Tapahtuma-aika")}</dt><dd className="mono">{clock(event.time)}</dd></div><div><dt>{t("Vastaanottoaika")}</dt><dd className="mono">{clock(event.received)}</dd></div></dl>
+          {event.uncertainty && <p className="muted">{t(event.uncertainty)}</p>}
+          <div className="tag-list">{event.assetIds.map(id => <button type="button" className="tag clickable" key={id} onClick={() => focus(id)}><Crosshair size={13} /> {t(mission.assets.find(asset => asset.id === id)?.short ?? id)}</button>)}</div>
+        </section>}
+        {state.index === timeline.gate && <section className="decision-card"><h3>{t(timeline.question)}</h3><div className="list-rows">{timeline.decisions.map(option => <button className="list-row" type="button" key={option.id} aria-pressed={option.id === state.attempted} onClick={() => player.choose(option.id)}>{option.id === state.decision && <Check size={17} />}{t(option.label)}</button>)}</div>{decision && <p role="status" className={decision.accepted ? 'success-text' : 'warning-text'}>{t(decision.feedback)}</p>}</section>}
+        {player.atGate && <p className="muted pause-note">{t("Toisto odottaa päätöstä.")}</p>}
+        <ol className="event-list" aria-label={t("Harjoituksen tapahtumat")}>{events.map((item, index) => <li key={item.id}><button className="list-row" type="button" aria-current={index === state.index ? 'step' : undefined} disabled={!state.decision && index > timeline.gate} onClick={() => player.seek(index)}><span className="mono">{clock(item.time)}</span><strong>{t(item.phase)}</strong></button></li>)}</ol>
+        {complete && <section className="decision-card"><h3>{t("Harjoitusmuistio")}</h3><p>{t(exercise.requiredEvidence)}</p><label className="form-field">{t("Päätöksen perustelu")}<textarea maxLength={4300} value={reason} onChange={event => setReason(event.target.value)} rows={3} /></label><button className="button primary" type="button" disabled={!reason.trim() || saving || message.startsWith('Harjoitusmuistio tallennettu')} onClick={() => void save()}><ArrowDownToLine size={16} />{t("Tallenna harjoitusmuistio")}</button>{message && <p role="status">{t(message)}</p>}</section>}
+      </>}
+      {reports.length > 0 && <section className="content-block exercise-reports"><h3>{t("Tallennetut harjoitusmuistiot")}</h3>{reports.map(report => <details className="saved-item" key={report.id}><summary>{report.exerciseId} · {report.completedAt.slice(0, 10)} · {t(report.decision)}</summary><p>{report.reason}</p><ul>{report.events.filter(item => item.phase === 'Tuloksen tarkistus').map(item => <li key={item.id}><span className="mono">{clock(item.time)}</span> {t(item.text)}</li>)}</ul></details>)}</section>}
+    </div>
+  </aside>
+}
