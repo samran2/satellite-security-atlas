@@ -57,7 +57,9 @@ test('antenna, receiver, SAT-04 and matrix share 3D selection and browser histor
 })
 
 test('orbital background moves, honors reduced motion, and remembers a pause', async ({ page }) => {
+  const image = page.waitForResponse(response => response.url().endsWith('/media/orbit-dawn.jpg'))
   await page.goto('/?lang=en')
+  expect((await image).ok()).toBe(true)
   const sky = page.locator('.sky')
   const pause = page.getByRole('button', { name: 'Pause background motion' })
   const play = page.getByRole('button', { name: 'Play background motion' })

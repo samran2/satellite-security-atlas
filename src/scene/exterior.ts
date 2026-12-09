@@ -23,6 +23,13 @@ export function hull(m: SatelliteMaterials) {
   roundedBox(skin, m.foil, [1.76, 0.058, 1.39], [0, -0.74, 0], 0.021)
   roundedBox(skin, m.foil, [1.78, 1.38, 0.064], [0, 0, 0.725], 0.023)
   roundedBox(skin, m.foil, [0.056, 1.36, 1.39], [0.918, 0, -0.01], 0.021)
+  roundedBox(skin, m.shade, [0.092, 1.28, 0.036], [-0.466, 0, 0.769], 0.008)
+  roundedBox(skin, m.metal, [0.55, 0.211, 0.048], [0.421, 0.343, 0.778], 0.014)
+  roundedBox(skin, m.carbon, [0.395, 0.127, 0.022], [0.421, 0.343, 0.805], 0.009)
+  for (const x of [0.183, 0.657]) {
+    for (const y of [0.275, 0.41]) fastener(skin, m, [x, y, 0.806], 'z', 0.013)
+  }
+  for (const y of [-0.48, -0.13, 0.22, 0.55]) fastener(skin, m, [-0.466, y, 0.791], 'z', 0.013)
   for (const x of [-0.824, 0.824]) {
     roundedBox(skin, m.tape, [0.047, 1.28, 0.021], [x, 0, 0.759], 0.007)
     for (const y of [-0.6, -0.33, -0.06, 0.21, 0.48]) fastener(skin, m, [x, y, 0.777], 'z', 0.017)
@@ -81,16 +88,13 @@ export function radar(m: SatelliteMaterials) {
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.43
     roundedBox(array, m.carbon, [1.416, 0.93, 0.08], [x, 0, 0], 0.014)
-    roundedBox(array, m.metal, [1.364, 0.871, 0.016], [x, 0, 0.042], 0.009)
+    roundedBox(array, m.shade, [1.364, 0.871, 0.016], [x, 0, 0.042], 0.007)
+    const surface = new Mesh(new PlaneGeometry(1.34, 0.842), m.radar)
+    surface.position.set(x, 0, 0.051)
+    array.add(surface)
     for (const y of [-0.449, 0.449]) {
       box(array, m.shade, [1.402, 0.025, 0.073], [x, y, 0.011])
       for (const offset of [-0.6, 0.6]) fastener(array, m, [x + offset, y, 0.052], 'z', 0.011)
-    }
-    for (let row = 0; row < 7; row++) {
-      box(array, m.shade, [1.291, 0.004, 0.002], [x, (row - 3) * 0.106, 0.051])
-    }
-    for (let column = 0; column < 16; column++) {
-      box(array, m.shade, [0.003, 0.751, 0.002], [x + (column - 7.5) * 0.08, 0, 0.052])
     }
     for (const y of [-0.258, 0.258]) {
       box(array, m.metal, [1.39, 0.039, 0.042], [x, y, -0.05])

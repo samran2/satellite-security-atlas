@@ -18,22 +18,22 @@ function solarTexture() {
   return paintedTexture(960, 800, ctx => {
     ctx.fillStyle = '#12151a'
     ctx.fillRect(0, 0, 960, 800)
-    const shades = ['#2d3856', '#222e4c', '#24334f', '#293453', '#2a3451']
+    const shades = ['#253447', '#1d293b', '#243049', '#222f42', '#283849']
     for (let col = 0; col < 10; col++) {
       for (let row = 0; row < 8; row++) {
         const x = 8 + col * 95
         const y = 10 + row * 98
         const cell = ctx.createLinearGradient(x, y, x + 90, y + 93)
         cell.addColorStop(0, shades[(row + col * 3 + col * row) % shades.length])
-        cell.addColorStop(1, '#1a2338')
+        cell.addColorStop(1, '#121c2c')
         ctx.fillStyle = cell
         ctx.beginPath()
         ctx.roundRect(x, y, 90, 93, 5)
         ctx.fill()
-        ctx.strokeStyle = '#687486'
+        ctx.strokeStyle = '#526177'
         ctx.lineWidth = 1.1
         ctx.stroke()
-        ctx.fillStyle = 'rgba(180,184,199,.36)'
+        ctx.fillStyle = 'rgba(176,189,207,.31)'
         for (let finger = 9; finger <= 88; finger += 6) ctx.fillRect(x + 3, y + finger, 84, 0.78)
         ctx.fillStyle = '#7b7f9a'
         ctx.fillRect(x + 4, y + 4, 1.7, 85)
@@ -44,6 +44,30 @@ function solarTexture() {
     }
     ctx.fillStyle = '#9f8b66'
     ctx.fillRect(11, 797, 935, 1.5)
+  })
+}
+
+function radarTexture() {
+  return paintedTexture(768, 480, ctx => {
+    ctx.fillStyle = '#20252b'
+    ctx.fillRect(0, 0, 768, 480)
+    const shades = ['#596268', '#566067', '#505a62', '#546069', '#4b565f', '#535e65']
+    for (let row = 0; row < 8; row++) {
+      for (let column = 0; column < 16; column++) {
+        const x = 10 + column * 47
+        const y = 10 + row * 57.5
+        ctx.fillStyle = shades[(row * 7 + column * 3 + row * column) % shades.length]
+        ctx.fillRect(x, y, 46, 56.5)
+        ctx.fillStyle = '#d1dce81b'
+        ctx.fillRect(x, y, 46, 1)
+        for (let line = 4; line < 55; line += 4) {
+          ctx.fillStyle = (line + row) % 3 ? '#050b1224' : '#f2f5f114'
+          ctx.fillRect(x + 2, y + line, 42, .65)
+        }
+      }
+    }
+    ctx.strokeStyle = '#929b9b'
+    ctx.strokeRect(4.5, 4.5, 759, 471)
   })
 }
 
@@ -65,9 +89,11 @@ export function satelliteMaterials(onTextureReady: () => void) {
   const make = (color: number, roughness: number, metalness: number) => new MeshStandardMaterial({ color, roughness, metalness })
   const solarMap = solarTexture()
   const solar = new MeshPhysicalMaterial({
-    map: solarMap, roughness: 0.36, metalness: 0.18, clearcoat: 0.55, clearcoatRoughness: 0.31,
+    map: solarMap, roughness: 0.43, metalness: 0.22, clearcoat: 0.74, clearcoatRoughness: 0.23,
   })
-  const foil = make(0xb77b2b, 0.43, 0.56)
+  const radarMap = radarTexture()
+  const radar = new MeshStandardMaterial({ map: radarMap, roughness: 0.5, metalness: 0.51 })
+  const foil = make(0xa38858, 0.49, 0.59)
   const machined = machinedSurface()
   const metal = make(0xa6a7a5, 0.39, 0.75)
   metal.roughnessMap = machined
@@ -76,17 +102,17 @@ export function satelliteMaterials(onTextureReady: () => void) {
   let disposed = false
   const blanket = new TextureLoader().load(foilUrl, texture => {
     if (disposed) return
-    foil.color.set(0xffffff)
+    foil.color.set(0xe4dabd)
     foil.map = texture
     foil.bumpMap = texture
-    foil.bumpScale = 0.021
+    foil.bumpScale = 0.017
     foil.needsUpdate = true
     onTextureReady()
   })
   blanket.colorSpace = SRGBColorSpace
   blanket.anisotropy = 8
   const materials = {
-    solar, foil,
+    solar, radar, foil,
     carbon: make(0x202126, 0.63, 0.18),
     shade: make(0x383c44, 0.52, 0.49),
     black: make(0x121418, 0.81, 0.06),
@@ -111,6 +137,7 @@ export function satelliteMaterials(onTextureReady: () => void) {
       disposed = true
       blanket.dispose()
       solarMap.dispose()
+      radarMap.dispose()
       machined.dispose()
       for (const material of Object.values(materials)) material.dispose()
     },

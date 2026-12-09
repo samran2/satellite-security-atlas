@@ -256,7 +256,8 @@ export class AtlasRenderer {
   private focus(immediate: boolean) {
     const { view, assetId } = this.state
     const part = this.model.parts.get(assetId ?? '')
-    const target = new Vector3(0.39, view === 'overview' ? -0.4 : 0.1, 0)
+    const targetX = view === 'exterior' && !part && this.camera.aspect < 0.92 ? -0.44 : 0.39
+    const target = new Vector3(targetX, view === 'overview' ? -0.4 : 0.1, 0)
     let distance = Math.max(11.45, 14.15 / this.camera.aspect)
     if (view === 'overview') distance *= 1.22
     if (view === 'explode') distance *= 1.13

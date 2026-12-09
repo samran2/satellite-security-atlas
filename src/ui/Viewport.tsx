@@ -140,7 +140,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
       </div>
 
       <div className="stage-title">
-        <div className="mode-label"><span className="live-dot" /> {t(route.view === 'overview' ? 'Koko missio' : 'Satelliittinäkymä')}</div>
+        {route.view === 'overview' && <div className="mode-label">{t('Koko missio')}</div>}
         <h1>{t(mission.name)}</h1>
         <p>{t(mission.payload)} <span aria-hidden="true">·</span> LEO</p>
       </div>
@@ -178,8 +178,9 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
         <span className="stage-key"><span className="mini-cross" aria-hidden="true">⊕</span> {t(selected?.short ?? 'Havainnollinen malli')}</span>
         <div className="footnote-actions">
           {!route.card && <button className="text-button" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button>}
-          <button type="button" className="icon-button" title={backgroundAction} aria-label={backgroundAction} onClick={toggleBackground}>
+          <button type="button" className="icon-button orbit-motion" title={backgroundAction} aria-label={backgroundAction} onClick={toggleBackground}>
             {backgroundPlaying ? <Pause size={16} /> : <Play size={16} />}
+            <span aria-hidden="true">{t(backgroundPlaying ? 'Tauota tausta' : 'Jatka taustaa')}</span>
           </button>
           <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>
           {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">{t("Tarkka")}</option></select><ChevronDown size={12} /></label>}

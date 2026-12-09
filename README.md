@@ -4,7 +4,7 @@
 
 Orbit Atlas is a browser-based 3D security atlas for a fictional radar Earth observation mission. The exterior models the long SAR array, five solar panel sections, and slender boom shown in public images of ICEYE Gen4. The avionics, interior and exercises are illustrative. [ICEYE Gen4 reference](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
-The orbital background moves by default. Use the pause button below the 3D view to hold it still. The app remembers your choice on this browser and starts paused when the system requests reduced motion.
+The 3D view pairs an orbital dawn backdrop with cool Earth reflections and oblique sunlight that brings out the panel joints and enclosure details. The background moves by default. Use **Pause background** below the 3D view to hold it still. The app remembers your choice on this browser and starts paused when the system requests reduced motion.
 
 ## Try the demo
 

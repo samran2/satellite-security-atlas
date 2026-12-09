@@ -33,7 +33,7 @@ Sivut tarkistettiin 9.12.2026. Julkaisijan tieto, paikallinen sovitus ja käytt�
 | Satelliitti ja palvelusolmut | Tähän projektiin mallinnettu proseduraalinen geometria. Muokattava lähde hakemistossa `src/scene/`. |
 | Aurinkokennot ja koneistetut pinnat | Projektille kirjoitetut CanvasTexture-generaattorit tiedostossa `src/scene/materials.ts`. |
 | Monikerroseristeen pinta | [thermal-blanket.jpg](../src/scene/thermal-blanket.jpg) on OpenAI ImageGenillä tätä mallia varten luotu tekstuuri. Selain lataa sen paikallisesti 768 × 768 JPEG-kuvana. |
-| Maan horisontti | [public/media/earth-limb.jpg](../public/media/earth-limb.jpg) on OpenAI ImageGenillä tätä demoa varten luotu taustakuva. JPEG-versio pienentää siirtokokoa. |
+| Maan horisontti | [public/media/orbit-dawn.jpg](../public/media/orbit-dawn.jpg) on OpenAI ImageGenillä tätä demoa varten luotu 1536 × 1024 auringonnousukuva. Se liikkuu selaimen CSS-animaatiolla. [Aiempi taustaversio](../public/media/earth-limb.jpg) säilyy projektissa. |
 | Inter ja IBM Plex Mono | Paikalliset fontit. SIL Open Font License 1.1. |
 | Lucide-kuvakkeet | Paikallisesti paketoitu kuvakevalikoima. Mukana projektin ISC- ja Feather-alkuperäisten osien MIT-ehdot. |
 
@@ -47,7 +47,13 @@ OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
 
 > Generate an original square seamless PBR base-color texture of gold-amber aluminized polyimide multi-layer insulation for a photorealistic 3D civil Earth-observation satellite. Reference the real look of thin deployed spacecraft thermal blankets in a clean room. Fill the image edge to edge with only one continuous sheet of very fine crumpled amber foil, viewed absolutely perpendicular, with many irregularly sized gentle angular wrinkles, small polygonal facets and layered creases. Use physically plausible muted honey and copper-gold tonality with fairly consistent middle-light exposure, clear surface detail, and documented scientific camera realism. Broad diffuse even neutral illumination for an albedo texture, with restrained darker fine folds and delicate brighter facets, no directional shadows and no blown specular highlights. Use a uniform scale across the field, softly detailed and seamless on all four edges. No seams, stitches, rivets, labels, marks, text, logo, cutouts, borders, black areas, tabletop, or other objects. This asset will be applied to 3D mesh UVs with its own rendered sun and shadows.
 
-### Taustakuvan generointiprompti
+### Auringonnousutaustan generointiprompti
+
+OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
+
+> Create an original photorealistic Earth limb background plate for a premium interactive 3D spacecraft exhibit. Wide landscape 3:2, an ISS documentary photograph viewed from low orbit just before local sunrise. Absolutely no spacecraft or human-made foreground objects. Upper 53 percent is uniform very dark blue-black space with a restrained sparse field of pin-sharp faint stars, no bright nebula. The smoothly curved limb is roughly at 61 percent height at the left edge, 59 percent near the center, and descends to 70 percent height at the right edge. The atmosphere is a delicate thin turquoise and steel blue rim with a very subtle warm glancing highlight rising on the far left, only a sliver of cool dawn-lit Earth beneath it. Ground in the lower third: unmistakably realistic deep midnight ocean, layers of finely structured slate gray weather clouds with delicate shadows, a few plausible dim pinpoints of warm city lights on a distant coastline. Keep the lower third dark enough for readable interface controls. Neutral photographic color science, rich navy shadows, no overexposure, no fantasy, no heavy bloom, no lens flare, no sun disk, no moon, no text, no charts, no marks, no interface, no borders. Keep black space behind the center and upper middle for the independently rendered 3D model.
+
+### Aiemman taustaversion generointiprompti
 
 OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
 
