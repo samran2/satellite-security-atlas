@@ -54,7 +54,7 @@ export const scripts: Record<string, ExerciseScript> = {
   H3: {
     question: 'Millä ehdolla ajoitettu tehtävä voidaan vapauttaa jonosta?',
     steps: [
-      { phase: 'Alkutila', after: 0, source: 'Ajoitettu mittausjono', text: 'Optinen havainto TESTI-KUVA käyttää vahvistettua aikaviitettä. Vertailulähteet ovat käytettävissä.', quality: 'Odotettu', assetIds: ['clock', 'optics'] },
+      { phase: 'Alkutila', after: 0, source: 'Ajoitettu mittausjono', text: 'Tutkahavainto TESTI-KUVA käyttää vahvistettua aikaviitettä. Vertailulähteet ovat käytettävissä.', quality: 'Odotettu', assetIds: ['clock', 'optics'] },
       { phase: 'Poikkeama', after: 31, source: 'Aikalähteiden vertailu', text: 'Kuvitteellinen mission hyväksymisraja on 2,0 s. Lähteiden havaittu ero on 3,8 s.', quality: 'Poikkeava', assetIds: ['clock'] },
       { phase: 'Havainto', after: 46, source: 'Aikapalvelun laatumerkintä', text: 'Aikavertailun ilmoitettu epävarmuus on 0,3 s. TESTI-KUVA ja sen suuntaus käyttävät samaa aikaviitettä.', quality: 'Epävarma', assetIds: ['clock', 'flight'], uncertainty: 'Varmista, että vertailuhavainnot edustavat samaa ajanhetkeä.' },
       { phase: 'Päätöspiste', after: 61, source: 'Lennonjohto', text: 'Arvioi kellopoikkeaman vaikutus jonossa olevaan mittaukseen ennen jatkolupaa.', quality: 'Epävarma', assetIds: ['mcc', 'clock'] },

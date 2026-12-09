@@ -62,9 +62,9 @@ const mappings: Mapping[] = scenarios.flatMap(scenario => {
 export const demoMission: Mission = {
   id: 'kiertorata-01',
   name: 'Kiertorata-01',
-  description: 'Kuvitteellinen kaukokartoitusmissio, jossa optinen satelliitti kuvaa maapallon pintaa ja toimittaa varmennettuja havaintoja maasegmentille.',
+  description: 'Kuvitteellinen tutkakaukokartoitusmissio. Ulkopinta perustuu ICEYE Gen4:n julkisiin kuviin. Sisäosat ja harjoitukset ovat kuvitteellisia.',
   orbit: 'Matala Maan kiertorata',
-  payload: 'Optinen kaukokartoitus',
+  payload: 'SAR-kaukokartoitus',
   datasetVersion: raw.datasetVersion,
   assets,
   interfaces,

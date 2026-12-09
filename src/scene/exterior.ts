@@ -1,4 +1,4 @@
-import { Group, Mesh, PlaneGeometry, SphereGeometry } from 'three'
+import { Group, Mesh, PlaneGeometry } from 'three'
 import { batchMeshes, box, cylinder, fastener, roundedBox, strut, turn, wire } from './geometry.ts'
 import type { SatelliteMaterials } from './materials.ts'
 
@@ -45,103 +45,76 @@ export function hull(m: SatelliteMaterials) {
 
 export function wings(m: SatelliteMaterials) {
   const group = new Group()
-  for (const sign of [-1, 1]) {
-    const wing = new Group()
-    for (const index of [0, 1]) {
-      const center = sign * (1.85 + index * 1.43)
-      roundedBox(wing, m.carbon, [1.386, 1.172, 0.049], [center, 0, 0], 0.015)
-      const face = new Mesh(new PlaneGeometry(1.327, 1.11), m.solar)
-      face.position.set(center, 0, 0.0258)
-      wing.add(face)
-      for (const y of [-0.571, 0.571]) roundedBox(wing, m.metal, [1.39, 0.026, 0.057], [center, y, 0], 0.006)
-      for (const x of [-0.682, 0.682]) {
-        roundedBox(wing, m.titanium, [0.027, 1.16, 0.055], [center + x, 0, 0], 0.007)
-        for (const y of [-0.527, 0.527]) fastener(wing, m, [center + x, y, 0.031], 'z', 0.01)
-      }
-      for (const y of [-0.365, 0.365]) {
-        cylinder(wing, m.shade, [0.038, 0.038], 0.103, [center + sign * 0.713, y, -0.012], 'x', 14)
-        cylinder(wing, m.titanium, [0.035, 0.035], 0.12, [center + sign * 0.713, y, -0.012], 'x', 14)
-        roundedBox(wing, m.metal, [0.14, 0.069, 0.03], [center + sign * 0.61, y, -0.034], 0.008)
-      }
-      for (const y of [-0.45, 0.45]) box(wing, m.shade, [1.28, 0.029, 0.046], [center, y, -0.039])
-      box(wing, m.metal, [1.45, 0.032, 0.034], [center, 0, -0.042]).rotation.z = sign * 0.55
-      wire(wing, m.cable, [[center - 0.57, -0.36, -0.034], [center - 0.42, -0.385, -0.059], [center + 0.39, -0.381, -0.06], [center + 0.57, -0.345, -0.037]], 0.009)
+  // Five photovoltaic sections with narrow joints across the deployed wing.
+  for (let section = -2; section <= 2; section++) {
+    const x = section * 1.37
+    roundedBox(group, m.carbon, [1.32, 1.41, 0.045], [x, 0, 0], 0.012)
+    const cells = new Mesh(new PlaneGeometry(1.279, 1.36), m.solar)
+    cells.position.set(x, 0, 0.024)
+    group.add(cells)
+    for (const y of [-0.694, 0.694]) {
+      box(group, m.metal, [1.31, 0.023, 0.057], [x, y, 0])
     }
-    cylinder(wing, m.metal, [0.137, 0.137], 0.23, [sign * 1.016, 0, 0], 'x')
-    for (const x of [0.94, 1.134]) cylinder(wing, m.titanium, [0.154, 0.154], 0.044, [sign * x, 0, 0], 'x', 24)
-    cylinder(wing, m.carbon, [0.087, 0.087], 0.2, [sign * 1.21, 0, 0], 'x')
-    roundedBox(wing, m.metal, [0.27, 0.21, 0.12], [sign * 1.29, 0, 0], 0.025)
-    strut(wing, m.titanium, [sign * 1.24, -0.074, -0.053], [sign * 1.61, -0.39, -0.052], 0.019)
-    strut(wing, m.metal, [sign * 1.24, 0.074, -0.053], [sign * 1.61, 0.39, -0.052], 0.019)
-    wire(wing, m.cable, [[sign * 0.94, -0.12, 0.04], [sign * 1.06, -0.187, -0.053], [sign * 1.26, -0.13, -0.106], [sign * 1.34, -0.055, -0.058]], 0.012)
-    wing.rotation.y = sign * 0.13
-    wing.rotation.z = sign * 0.062
-    group.add(wing)
+    for (const edge of [-0.65, 0.65]) {
+      box(group, m.shade, [0.022, 1.38, 0.058], [x + edge, 0, 0])
+      for (const y of [-0.52, 0.52]) fastener(group, m, [x + edge, y, 0.032], 'z', 0.009)
+    }
+    box(group, m.shade, [1.26, 0.031, 0.031], [x, 0, -0.032])
+    if (section < 2) {
+      for (const y of [-0.48, 0.48]) {
+        cylinder(group, m.titanium, [0.041, 0.041], 0.135, [x + 0.685, y, -0.012], 'x', 16)
+      }
+    }
+  }
+  for (const x of [-0.61, 0.61]) {
+    strut(group, m.metal, [x, -0.62, -0.24], [x * 1.5, 0.23, -0.047], 0.046)
+    cylinder(group, m.metal, [0.094, 0.094], 0.19, [x, -0.27, -0.036], 'x', 24)
   }
   return batchMeshes(group)
 }
 
-export function optic(m: SatelliteMaterials) {
+export function radar(m: SatelliteMaterials) {
   const group = new Group()
-  roundedBox(group, m.shade, [1.12, 1.08, 0.11], [0, 0, 0], 0.06)
-  roundedBox(group, m.metal, [1.043, 1.01, 0.048], [0, 0, 0.058], 0.02)
-  for (const x of [-0.466, 0.466]) {
-    for (const y of [-0.447, 0.447]) fastener(group, m, [x, y, 0.09], 'z', 0.029)
+  const array = new Group()
+  array.rotation.x = -0.94
+  // The segmented face represents the aperture at the level visible in public imagery.
+  for (let section = -2; section <= 2; section++) {
+    const x = section * 1.43
+    roundedBox(array, m.carbon, [1.416, 0.93, 0.08], [x, 0, 0], 0.014)
+    roundedBox(array, m.metal, [1.364, 0.871, 0.016], [x, 0, 0.042], 0.009)
+    for (const y of [-0.449, 0.449]) {
+      box(array, m.shade, [1.402, 0.025, 0.073], [x, y, 0.011])
+      for (const offset of [-0.6, 0.6]) fastener(array, m, [x + offset, y, 0.052], 'z', 0.011)
+    }
+    for (let row = 0; row < 7; row++) {
+      box(array, m.shade, [1.291, 0.004, 0.002], [x, (row - 3) * 0.106, 0.051])
+    }
+    for (let column = 0; column < 16; column++) {
+      box(array, m.shade, [0.003, 0.751, 0.002], [x + (column - 7.5) * 0.08, 0, 0.052])
+    }
+    for (const y of [-0.258, 0.258]) {
+      box(array, m.metal, [1.39, 0.039, 0.042], [x, y, -0.05])
+      if (section < 2) cylinder(array, m.titanium, [0.034, 0.034], 0.101, [x + 0.715, y, -0.047], 'x', 12)
+    }
   }
-  turn(group, m.carbon, [
-    [0.42, 0.103], [0.49, 0.103], [0.5, 0.132], [0.478, 0.25], [0.476, 0.59], [0.511, 0.735],
-    [0.514, 0.782], [0.496, 0.795], [0.465, 0.791], [0.445, 0.606], [0.424, 0.219], [0.42, 0.103],
-  ], [0, 0, 0], 'z')
-  for (const [radius, z] of [[0.452, 0.35], [0.458, 0.51], [0.478, 0.67]]) {
-    turn(group, m.black, [[radius - 0.059, 0], [radius, 0], [radius, 0.024], [radius - 0.059, 0.016], [radius - 0.059, 0]], [0, 0, z], 'z')
+  group.add(array)
+  for (const x of [-0.7, 0.7]) {
+    strut(group, m.metal, [x, 0.13, -0.44], [x * 1.65, 0.03, -0.067], 0.044)
+    strut(group, m.shade, [x, -0.21, -0.42], [x * 1.65, -0.1, 0.04], 0.036)
   }
-  turn(group, m.shade, [[0.461, 0], [0.508, 0], [0.521, 0.016], [0.52, 0.04], [0.481, 0.044], [0.461, 0.033], [0.461, 0]], [0, 0, 0.745], 'z')
-  cylinder(group, m.black, [0.416, 0.416], 0.046, [0, 0, 0.24], 'z', 48)
-  const lens = new Mesh(new SphereGeometry(0.401, 48, 16, 0, Math.PI * 2, 0, 1.19), m.glass)
-  lens.scale.y = 0.17
-  lens.rotation.x = Math.PI / 2
-  lens.position.z = 0.236
-  group.add(lens)
-  for (const angle of [0.4, 1.97, 3.54, 5.11]) {
-    const at = (radius: number, z: number): [number, number, number] => [Math.cos(angle) * radius, Math.sin(angle) * radius, z]
-    roundedBox(group, m.shade, [0.063, 0.093, 0.11], at(0.486, 0.23), 0.015).rotation.z = angle
-    fastener(group, m, at(0.481, 0.299), 'z', 0.013)
-  }
-  roundedBox(group, m.metal, [0.26, 0.13, 0.17], [-0.38, -0.4, 0.148], 0.023)
-  wire(group, m.cable, [[-0.32, -0.422, 0.22], [-0.44, -0.464, 0.232], [-0.52, -0.44, 0.19], [-0.54, -0.397, 0.066]], 0.012)
   return batchMeshes(group)
 }
 
 export function antenna(m: SatelliteMaterials) {
   const group = new Group()
-  const dish = new Group()
-  roundedBox(group, m.metal, [0.47, 0.061, 0.385], [0, -0.062, 0], 0.018)
-  for (const x of [-0.18, 0.18]) for (const z of [-0.14, 0.14]) fastener(group, m, [x, -0.023, z], 'y', 0.019)
-  cylinder(group, m.shade, [0.128, 0.151], 0.175, [0, 0.058, 0])
-  cylinder(group, m.titanium, [0.153, 0.153], 0.038, [0, 0.142, 0], 'y', 24)
-  roundedBox(group, m.metal, [0.24, 0.177, 0.18], [-0.038, 0.214, 0.01], 0.035)
-  cylinder(group, m.shade, [0.068, 0.068], 0.262, [-0.038, 0.214, 0.025], 'x', 24)
-  for (const x of [-0.175, 0.102]) cylinder(group, m.titanium, [0.056, 0.056], 0.02, [x, 0.214, 0.025], 'x', 20)
-  for (const x of [-0.114, 0.046]) strut(group, m.metal, [x, 0.245, 0.008], [-0.075, 0.526, 0.06], 0.039)
-  dish.position.set(-0.075, 0.54, 0.06)
-  dish.rotation.set(0.64, 0, -0.38)
-  const reflector: [number, number][] = Array.from({ length: 14 }, (_, i) => {
-    const radius = i * 0.036
-    return [radius, 0.76 * radius ** 2]
-  })
-  turn(dish, m.carbon, reflector.map(([radius, lift]) => [radius, lift - 0.019]), [0, 0, 0], 'y')
-  turn(dish, m.ceramic, reflector.toReversed(), [0, 0, 0], 'y')
-  turn(dish, m.titanium, [[0.456, 0.14], [0.471, 0.145], [0.475, 0.164], [0.469, 0.176], [0.461, 0.169], [0.456, 0.14]], [0, 0, 0], 'y')
-  for (const angle of [0.3, 2.394, 4.489]) {
-    const x = Math.cos(angle) * 0.415
-    const z = Math.sin(angle) * 0.415
-    cylinder(dish, m.metal, [0.024, 0.03], 0.025, [x, 0.143, z], 'y', 12)
-    strut(dish, m.titanium, [x, 0.148, z], [0, 0.32, 0], 0.011)
-  }
-  turn(dish, m.brass, [[0, 0.286], [0.065, 0.286], [0.067, 0.308], [0.043, 0.36], [0.042, 0.4], [0.032, 0.405], [0, 0.405]], [0, 0, 0], 'y')
-  cylinder(dish, m.black, [0.031, 0.036], 0.016, [0, 0.41, 0], 'y', 24)
-  group.add(dish)
-  wire(group, m.cable, [[0.097, -0.035, 0.14], [0.189, 0.119, 0.15], [0.162, 0.269, 0.127], [0.034, 0.389, 0.091], [-0.064, 0.521, 0.077]], 0.014)
+  roundedBox(group, m.metal, [0.275, 0.082, 0.21], [0, -0.01, 0], 0.015)
+  for (const x of [-0.1, 0.1]) fastener(group, m, [x, 0.005, 0.08], 'y', 0.012)
+  cylinder(group, m.titanium, [0.073, 0.058], 0.16, [0, -0.098, 0])
+  strut(group, m.carbon, [0, -0.14, 0.015], [0.125, -1.13, 0.278], 0.041)
+  strut(group, m.metal, [0.045, -0.42, 0.09], [0.067, -0.57, 0.13], 0.049)
+  roundedBox(group, m.shade, [0.211, 0.088, 0.168], [0.125, -1.11, 0.278], 0.019)
+  roundedBox(group, m.ceramic, [0.155, 0.025, 0.125], [0.125, -1.163, 0.284], 0.01)
+  wire(group, m.cable, [[-0.09, -0.028, 0.068], [-0.09, -0.145, 0.076], [-0.015, -0.229, 0.073], [0.03, -0.343, 0.078]], 0.009)
   return batchMeshes(group)
 }
 

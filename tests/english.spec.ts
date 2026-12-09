@@ -5,6 +5,8 @@ test('English view localizes the 3D demo, evidence, exercises, and assessment co
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveTitle('Orbit Atlas — Satellite Security Atlas')
   await expect(page.locator('.stage')).toHaveAttribute('data-render-state', 'ready')
+  await expect(page.getByText('SAR Earth observation', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select SAR antenna in 3D', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Select Command link antenna in 3D', exact: true }).click()
   await page.getByRole('button', { name: 'Open command receiver' }).click()
   await expect(page.getByRole('heading', { name: 'Command receiver', exact: true })).toBeVisible()

@@ -2,7 +2,9 @@
 
 [Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Suomenkielinen README](README.fi.md)
 
-Orbit Atlas is a browser-based 3D security atlas for a fictional optical Earth observation mission. Rotate the spacecraft to inspect its wrinkled thermal blankets, solar cells, optical baffles, and avionics. Trace 12 threat scenarios to 27 defensive controls and work through four synthetic exercises. Assessments, evidence references, risk reviews, and exercise reports stay in the local browser workspace.
+Orbit Atlas is a browser-based 3D security atlas for a fictional radar Earth observation mission. The exterior models the long SAR array, five solar panel sections, and slender boom shown in public images of ICEYE Gen4. The avionics, interior and exercises are illustrative. [ICEYE Gen4 reference](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
+
+The orbital background moves by default. Use the pause button below the 3D view to hold it still. The app remembers your choice on this browser and starts paused when the system requests reduced motion.
 
 ## Try the demo
 

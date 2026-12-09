@@ -1,7 +1,7 @@
 import { t } from '../i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import { Box, ChevronDown, CircleHelp, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Minus, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
+import { Box, ChevronDown, CircleHelp, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
 import type { Mission } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, Route, View } from '../domain/navigation.ts'
 import type { AtlasRenderer } from '../scene/renderer.ts'
@@ -20,6 +20,8 @@ const viewOptions = [
   { id: 'close', label: 'Lähikuva', icon: Focus },
   { id: 'explode', label: 'Räjäytys', icon: Layers3 },
 ] as const
+
+const motionKey = 'kiertorata-taustaliike'
 
 interface Props {
   mission: Mission
@@ -42,6 +44,16 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
   const [quality, setQuality] = useState<Quality>('auto')
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [generation, setGeneration] = useState(0)
+  const [backgroundMotion, setBackgroundMotion] = useState<boolean | null>(() => {
+    try {
+      const saved = localStorage.getItem(motionKey)
+      if (saved === 'paused' || saved === 'playing') return saved === 'playing'
+    } catch { /* The preference can still be set for this session. */ }
+    return null
+  })
+  const [reduceMotion, setReduceMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const backgroundPlaying = backgroundMotion ?? !reduceMotion
+  const backgroundAction = t(backgroundPlaying ? 'Pysäytä taustan liike' : 'Käynnistä taustan liike')
   const [help, setHelp] = useState(() => {
     try { return localStorage.getItem('kiertorata-opaste') !== 'nähty' } catch { return true }
   })
@@ -54,6 +66,14 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
   sceneMission.current = mission
   const selected = mission.assets.find(asset => asset.id === route.assetId)
   const last = useRef<{ view?: View; asset?: string; restore: number }>({ restore: -1 })
+
+  useEffect(() => {
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduceMotion(preference.matches)
+    preference.addEventListener('change', update)
+    update()
+    return () => preference.removeEventListener('change', update)
+  }, [])
 
   useEffect(() => {
     const surface = host.current
@@ -90,9 +110,14 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
     try { localStorage.setItem('kiertorata-opaste', 'nähty') } catch { /* The guide can still be closed in this session. */ }
   }
 
+  const toggleBackground = () => {
+    setBackgroundMotion(!backgroundPlaying)
+    try { localStorage.setItem(motionKey, backgroundPlaying ? 'paused' : 'playing') } catch { /* Keep the session choice. */ }
+  }
+
   return (
     <section className="stage" aria-label={t("Mission 3D-näkymä")} data-render-state={status}>
-      <div className="sky" aria-hidden="true" />
+      <div className="sky" aria-hidden="true" data-playing={backgroundPlaying} />
       <div className="scene-host" ref={host}>
         <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t("Kierrettävä 3D-satelliitti")}
           aria-description={t("Kierrä nuolilla ja zoomaa plus- tai miinusnäppäimellä. Kohdeluettelo on mission tietokortissa.")}
@@ -153,6 +178,9 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
         <span className="stage-key"><span className="mini-cross" aria-hidden="true">⊕</span> {t(selected?.short ?? 'Havainnollinen malli')}</span>
         <div className="footnote-actions">
           {!route.card && <button className="text-button" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button>}
+          <button type="button" className="icon-button" title={backgroundAction} aria-label={backgroundAction} onClick={toggleBackground}>
+            {backgroundPlaying ? <Pause size={16} /> : <Play size={16} />}
+          </button>
           <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>
           {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">{t("Tarkka")}</option></select><ChevronDown size={12} /></label>}
         </div>

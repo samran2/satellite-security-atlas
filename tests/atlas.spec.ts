@@ -56,6 +56,28 @@ test('antenna, receiver, SAT-04 and matrix share 3D selection and browser histor
   expect(outside).toEqual([])
 })
 
+test('orbital background moves, honors reduced motion, and remembers a pause', async ({ page }) => {
+  await page.goto('/?lang=en')
+  const sky = page.locator('.sky')
+  const pause = page.getByRole('button', { name: 'Pause background motion' })
+  const play = page.getByRole('button', { name: 'Play background motion' })
+  await expect(sky).toHaveCSS('animation-play-state', 'running')
+  const position = await sky.evaluate(layer => getComputedStyle(layer).transform)
+  await expect.poll(() => sky.evaluate(layer => getComputedStyle(layer).transform)).not.toBe(position)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await play.click()
+  await expect(sky).toHaveCSS('animation-play-state', 'running')
+  await pause.click()
+  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.reload()
+  await expect(play).toBeVisible()
+  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+})
+
 test('phone atlas keeps the scene and controls inside the viewport', async ({ browser }, testInfo) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
@@ -73,7 +95,7 @@ test('model raycast, keyboard focus, search and published technique matrix work'
   await page.goto('/')
   await expect(page.locator('.stage')).toHaveAttribute('data-render-state', 'ready')
   await page.mouse.click(850, 455)
-  await expect(page.getByRole('heading', { name: 'Aurinkopaneelisiivet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Aurinkopaneelit' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('canvas')).toBeFocused()
   await page.getByRole('button', { name: 'Avaa kohteet', exact: true }).focus()
@@ -140,8 +162,8 @@ test('HTML tree supports arrows and Enter in a browser without WebGL', async ({ 
   const first = page.getByRole('list').getByRole('button', { name: 'Satelliittialusta', exact: true })
   await first.focus()
   await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('button', { name: 'Aurinkopaneelisiivet', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Aurinkopaneelit', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Aurinkopaneelisiivet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Aurinkopaneelit' })).toBeVisible()
   await expect(page.getByText('Kattavuusaukko.')).toBeVisible()
 })

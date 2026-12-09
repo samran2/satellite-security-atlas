@@ -13,7 +13,7 @@
 ## Lisää malliin osa ja ankkuri
 
 1. Lisää `profile.ts`-tiedostoon yksilöllinen `Asset.id`, `name`, `short`, `group` ja `kind`. Valitse oma `anchor.node`. Solmujen tunnisteet säilyvät samoina geometrian muuttuessa.
-2. Sijoita solmu `position`-vektorilla. Aseta `offset` nimilapun paikalliseksi siirtymäksi, `explosion` osan siirtymäsuunnaksi räjäytyskuvassa ja `pickSize` osuma-alueeksi. Akselit ovat oikeakätiset ja yksikkö on havainnollinen metri. +Y osoittaa satelliitin yläsuuntaan ja +Z optiseen etusuuntaan. Maa- ja palvelusolmut sijaitsevat samassa havainnollisessa esitystilassa.
+2. Sijoita solmu `position`-vektorilla. Aseta `offset` nimilapun paikalliseksi siirtymäksi, `explosion` osan siirtymäsuunnaksi räjäytyskuvassa ja `pickSize` osuma-alueeksi. Akselit ovat oikeakätiset ja yksikkö on havainnollinen metri. +Y osoittaa satelliitin yläsuuntaan ja +Z tutkapaneelin puolelle. Tutkapaneelin solmutunniste `optics` säilyttää aiempien linkkien ja tallenteiden yhteensopivuuden. Maa- ja palvelusolmut sijaitsevat samassa havainnollisessa esitystilassa.
 3. Kytke osan geometrian rakentaja `satellite.ts`-tiedostossa vastaavaan tunnisteeseen. Merkitse sisäosa `interior: true` ja lisää sen rakentaja `interior.ts`-tiedostoon. Tuntematon osa saa aineiston mittoihin perustuvan yleismoduulin.
 4. Lisää tarvittavat `Interface`-linkit ja `ThreatScenario.assetIds`-kytkennät. Tarkista valinta, peittyminen ja ankkurin sijainti ulkopinnalla, leikkauksessa ja räjäytyksessä.
 

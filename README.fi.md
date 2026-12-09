@@ -2,7 +2,9 @@
 
 [Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/)
 
-Kiertorata on suomenkielinen 3D-atlas kuvitteellisen optisen kaukokartoitusmission kyberturvallisuuden arviointiin. Atlaksessa voi tarkastella satelliitin osia ja sen maa-asemia, tutkia uhkatilanteita matriisissa, harjoitella päätöksiä sekä pitää paikallista arviointi- ja korjausjonoa. Lähtöaineisto sisältää 27 suojausta, 12 uhkatilannetta ja harjoitukset H1–H4.
+Kiertorata on suomenkielinen 3D-atlas kuvitteellisen tutkakaukokartoitusmission kyberturvallisuuden arviointiin. Satelliitin ulkopinnan viitteenä on ICEYE Gen4:n valmistajakuva. Atlaksessa voi tarkastella mallin osia ja maa-asemia, tutkia uhkatilanteita matriisissa sekä harjoitella päätöksiä. Lähtöaineisto sisältää 27 suojausta, 12 uhkatilannetta ja harjoitukset H1–H4.
+
+Maan horisontti liikkuu oletuksena. Näkymän alareunan taukopainike pysäyttää sen ja selain muistaa valinnan. Jos järjestelmä pyytää vähennettyä liikettä, tausta käynnistyy taukotilassa.
 
 ## Käynnistys
 

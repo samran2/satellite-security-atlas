@@ -1,4 +1,6 @@
 {
+  "Pysäytä taustan liike": "Pause background motion",
+  "Käynnistä taustan liike": "Play background motion",
   "Siirry työtilaan": "Skip to workspace",
   "Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.": "Item unavailable. The nearest available view was opened.",
   "Sulje ilmoitus": "Dismiss notification",

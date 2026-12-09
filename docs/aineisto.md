@@ -39,7 +39,7 @@ Sivut tarkistettiin 9.12.2026. Julkaisijan tieto, paikallinen sovitus ja käytt�
 
 Käyttöliittymän mukana jaettavien riippuvuuksien lisenssitekstit ovat [kolmannen osapuolen lisenssitiedostossa](../public/kolmannen-osapuolen-lisenssit.txt). Julkaisijan verkkosisällön käyttöehtoja sovelletaan ulkoisiin lähteisiin. Sovelluksen kuvaukset on kirjoitettu omilla sanoilla.
 
-Orbit-01:n lämpöeristeen, aurinkopaneelien ja optiikan yksityiskohdissa käytettiin rakenneviitteinä ESA:n ja NASAn julkisia aineistoja. Malli kuvaa kuvitteellista missiota. Viitteet tarkistettiin 10.12.2026. [ESA:n Smile-aurinkopaneelikoe](https://www.esa.int/ESA_Multimedia/Images/2025/06/Testing_Smile_s_solar_arrays) · [Sentinel-2:n optinen instrumentti](https://www.esa.int/articles/about-us/directorates/earth-observation-programmes/copernicus/sentinel-2/instrument) · [NASAn Landsat 9 -integrointiaineisto](https://svs.gsfc.nasa.gov/13919)
+Orbit-01:n ulkomallin viitteenä on ICEYE Gen4:n 9.9.2025 julkaistu valmistajarenderöinti. Siitä mallinnettiin pitkä lohkottu SAR-tutka-antenni, viisiosainen aurinkopaneelirivistö, kompakti runko ja ohut masto. Piirtomittasuhteet ovat kuvan perusteella arvioituja. Sisäosat, maston rooli komentolinkkinä, maasegmentti ja harjoitukset ovat kuvitteellisia. Valmistajan kuvaa käytettiin rakenneviitteenä. Sovellus piirtää oman 3D-geometriansa. [ICEYE:n Gen4-julkaisu ja kuva](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
 ### Monikerroseristeen generointiprompti
 

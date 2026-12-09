@@ -1,4 +1,13 @@
 {
+  "Kuvitteellinen tutkakaukokartoitusmissio. Ulkopinta perustuu ICEYE Gen4:n julkisiin kuviin. Sisäosat ja harjoitukset ovat kuvitteellisia.": "A fictional radar Earth observation mission. The exterior follows public images of ICEYE Gen4. The interior and exercises are illustrative.",
+  "SAR-kaukokartoitus": "SAR Earth observation",
+  "Aurinkopaneelit ja nivelet": "Photovoltaic panels and hinges",
+  "Viisiosainen aurinkopaneelirivistö tuottaa sähköä. Pitkittynyt suuntausvirhe pienentää energiamarginaalia ja voi rajoittaa mittauksia.": "Five solar panel sections generate electricity. A sustained pointing error reduces the power margin and can limit observations.",
+  "SAR-tutka-antenni": "SAR antenna",
+  "SAR-tutka": "SAR radar",
+  "SAR-kuvantamisen hyötykuorma": "SAR imaging payload",
+  "Vaiheistettu tutka-antenni lähettää tutkakuvantamisen pulsseja ja vastaanottaa heijastukset. Kuvan käyttökelpoisuus riippuu suuntauksesta, ajasta ja mittauksen jäljitettävyydestä.": "The phased-array antenna transmits radar pulses and receives their echoes. Image utility depends on pointing, time, and observation traceability.",
+  "Tutkahavainto TESTI-KUVA käyttää vahvistettua aikaviitettä. Vertailulähteet ovat käytettävissä.": "Radar observation TEST-IMAGE depends on a verified time reference. Comparison sources are available.",
   "Maa-asema ja lennonjohto": "Ground station and flight operations",
   "Komentolinkki ja telemetriayhteys": "Command and telemetry link",
   "Satelliitin alusta ja lento-ohjelmisto": "Spacecraft platform and flight software",

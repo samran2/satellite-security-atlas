@@ -10,7 +10,7 @@ import type { CameraPose, Layer, Quality, View } from '../domain/navigation.ts'
 import { lightSatellite } from './lighting.ts'
 import { createSatellite } from './satellite.ts'
 
-const homeDirection = new Vector3(0.64, 0.48, 1).normalize()
+const homeDirection = new Vector3(0.52, 0.64, 1).normalize()
 const lineColors = { Komento: 0x7cead9, Telemetria: 0x7ec5ff, Data: 0xb9a7ff, Luottamus: 0xf3cb87, Riippuvuus: 0xa2b4c5 }
 
 interface SceneState { view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
@@ -394,7 +394,7 @@ export class AtlasRenderer {
     const bounds = this.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new Vector2((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1), this.camera)
     const surfaces = this.ray.intersectObjects(this.renderedMeshes, false)
-    const volumes = [...this.model.parts.values()].filter(part => part.node.visible && part.asset.id !== 'bus' && part.asset.id !== 'wings').map(part => part.hit)
+    const volumes = [...this.model.parts.values()].filter(part => part.node.visible && !['bus', 'wings', 'optics'].includes(part.asset.id)).map(part => part.hit)
     const volume = this.ray.intersectObjects(volumes, false)[0]
     const surface = surfaces[0]
     const hit = volume && (!surface || volume.distance + 0.18 < surface.distance) ? volume : surface

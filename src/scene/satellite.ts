@@ -3,7 +3,7 @@ import {
   RingGeometry, Vector3, WireframeGeometry, LineSegments, LineBasicMaterial,
 } from 'three'
 import type { Asset } from '../domain/mission.ts'
-import { antenna, hull, optic, secondaryParts, wings } from './exterior.ts'
+import { antenna, hull, radar, secondaryParts, wings } from './exterior.ts'
 import { batchMeshes, box } from './geometry.ts'
 import { satelliteMaterials } from './materials.ts'
 
@@ -26,7 +26,7 @@ export function createSatellite(assets: Asset[], onTextureReady: () => void) {
   const ground = new Group()
   root.add(physical, ground)
   const { frame, skin } = hull(materials)
-  const visual: Record<string, Group> = { bus: frame, antenna: antenna(materials), optics: optic(materials), wings: wings(materials), ...secondaryParts(materials) }
+  const visual: Record<string, Group> = { bus: frame, antenna: antenna(materials), optics: radar(materials), wings: wings(materials), ...secondaryParts(materials) }
   const hitMaterial = new MeshBasicMaterial()
   const stationMarker = new MeshBasicMaterial({ color: 0x71dacc })
   const serviceMarker = new LineBasicMaterial({ color: 0x94bfff })
@@ -42,8 +42,7 @@ export function createSatellite(assets: Asset[], onTextureReady: () => void) {
     const direction = new Vector3(...asset.anchor.explosion)
     const hit = new Mesh(new BoxGeometry(...asset.anchor.pickSize), hitMaterial)
     hit.visible = false
-    if (asset.id === 'antenna') hit.position.y = 0.52
-    if (asset.id === 'optics') hit.position.z = 0.51
+    if (asset.id === 'antenna') hit.position.set(0.06, -0.57, 0.14)
     node.add(hit)
     if (asset.kind === 'Satelliitin osa') {
       physical.add(node)
