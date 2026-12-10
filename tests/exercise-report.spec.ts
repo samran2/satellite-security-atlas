@@ -1,0 +1,98 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { demoMission } from '../src/data/mission.ts'
+import { makeTimeline } from '../src/domain/exercise.ts'
+import { emptyWorkspace } from '../src/domain/workspace.ts'
+
+async function downloadReport(page: Page, exerciseId: string, buttonName: string) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: buttonName, exact: true }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(new RegExp(`^orbit-atlas-${exerciseId}-.*\\.md$`))
+  return readFile(await download.path(), 'utf8')
+}
+
+test('H2 exports the selected evidence in English after a reload', async ({ page }) => {
+  await page.goto('/?nakym%C3%A4=exercises&harjoitus=H2&lang=en')
+  const timeline = page.getByRole('slider', { name: 'Exercise event' })
+  await timeline.press('End')
+  await page.getByRole('button', { name: 'Pause the affected command stream and verify recovery evidence' }).click()
+  await timeline.press('End')
+  await page.getByLabel('Decision rationale').fill('Compare the receiver status with the continuity log.\n\n<Example> [note]')
+  await page.getByRole('checkbox', { name: /Command receiver status log/ }).check()
+  await page.getByRole('checkbox', { name: /Link continuity test log/ }).check()
+  await page.getByLabel('Open questions and follow-up').fill('Confirm the timestamp during the next review.')
+  await page.getByRole('button', { name: 'Save exercise report' }).click()
+  await expect(page.getByText('Exercise report saved locally.', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.locator('summary').filter({ hasText: 'H2 ·' }).click()
+
+  const report = await downloadReport(page, 'H2', 'Download exercise report')
+  expect(report).toContain('# Exercise report · H2 · Incomplete key rotation')
+  expect(report).toContain('## Decision\n\nPause the affected command stream and verify recovery evidence')
+  expect(report).toContain('## Decision rationale')
+  expect(report).toContain('Compare the receiver status with the continuity log.')
+  expect(report).toContain('&lt;Example&gt; \\[note\\]')
+  expect(report).toContain('### Command receiver status log')
+  expect(report).toContain('### Link continuity test log')
+  expect(report).toContain('**Uncertainty** Check when the status arrived')
+  expect(report).toContain('Confirm the timestamp during the next review.')
+  expect(report).toContain('SAT-04, SAT-19, SAT-20, SAT-21')
+  expect(report).not.toContain('Ground station rotation log')
+  expect(report).not.toContain('Command receiver test log')
+})
+
+test('H4 exports the product provenance evidence in Finnish', async ({ page }) => {
+  await page.goto('/?nakym%C3%A4=exercises&harjoitus=H4&lang=fi')
+  const timeline = page.getByRole('slider', { name: 'Harjoituksen tapahtuma' })
+  await timeline.press('End')
+  await page.getByRole('button', { name: 'Pysäytä jakelu ja jäljitä sekä korvaa jaettu versio' }).click()
+  await timeline.press('End')
+  await page.getByLabel('Päätöksen perustelu').fill('Valitsin vastaanottajat ja korvaavan tuotteen todisteiksi.')
+  await page.getByRole('checkbox', { name: /Jakelurekisteri/ }).check()
+  await page.getByRole('checkbox', { name: /Korvatun tuotteen muistio/ }).check()
+  await page.getByLabel('Avoimet kysymykset ja jatkotoimet').fill('Vahvista oikea prosessointiversio.')
+  await page.getByRole('button', { name: 'Tallenna harjoitusmuistio' }).click()
+  await page.locator('summary').filter({ hasText: 'H4 ·' }).click()
+
+  const report = await downloadReport(page, 'H4', 'Lataa harjoitusraportti')
+  expect(report).toContain('# Harjoitusmuistio · H4 · Virheellinen datatuote')
+  expect(report).toContain('## Päätös\n\nPysäytä jakelu ja jäljitä sekä korvaa jaettu versio')
+  expect(report).toContain('Valitsin vastaanottajat ja korvaavan tuotteen todisteiksi.')
+  expect(report).toContain('### Jakelurekisteri')
+  expect(report).toContain('### Korvatun tuotteen muistio')
+  expect(report).toContain('Vahvista oikea prosessointiversio.')
+  expect(report).toContain('SAT-16, SAT-17, SAT-18')
+  expect(report).not.toContain('Tuotteen eheyden tarkistus')
+})
+
+test('earlier workspaces still export one report at a time', async ({ page }) => {
+  const assetIds = new Set(demoMission.assets.map(asset => asset.id))
+  const runs = ['H2', 'H4'].map(id => {
+    const exercise = demoMission.exercises.find(item => item.id === id)!
+    const { decisions, events } = makeTimeline(exercise, 1842, assetIds)
+    return {
+      id: `legacy-${id}`, missionId: demoMission.id, exerciseId: id, seed: 1842, completedAt: '2026-12-10T12:00:00.000Z',
+      decision: decisions.find(item => item.accepted)!.label, reason: `Aiempi harjoitus ${id}.`, events,
+    }
+  })
+  const backup = { format: 'kiertorata.workspace', version: 1, workspace: { ...emptyWorkspace(), runs } }
+  await page.goto('/?nakym%C3%A4=data&lang=fi')
+  await page.getByLabel('Valitse XLSX- tai JSON-tiedosto').setInputFiles({
+    name: 'aiempi-varmuuskopio.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  })
+  await page.getByRole('button', { name: 'Hyväksy tuonti' }).click()
+  await expect(page.getByText('Valitut tiedot tuotu paikalliseen työtilaan.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Päänavigaatio' }).getByRole('button', { name: 'Harjoitukset' }).click()
+  await page.locator('summary').filter({ hasText: 'H2 ·' }).click()
+
+  const report = await downloadReport(page, 'H2', 'Lataa harjoitusraportti')
+  expect(report).toContain('Aiempi harjoitus H2.')
+  expect(report).toContain('Tallennetussa muistiossa ei ole havaintovalintaa.')
+  expect(report).toContain('## Tuloksen tarkistus')
+  expect(report).toContain('SAT-04, SAT-19, SAT-20, SAT-21')
+  expect(report).not.toContain('Aiempi harjoitus H4.')
+  expect(report).not.toContain('SAT-16')
+})

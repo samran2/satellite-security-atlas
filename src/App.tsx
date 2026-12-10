@@ -4,13 +4,14 @@ import { CircleAlert, X } from 'lucide-react'
 import { demoMission } from './data/mission.ts'
 import { controlAssets } from './domain/mission.ts'
 import type { Mission, Status } from './domain/mission.ts'
-import { defaultRoute, parseRoute, routeUrl, validPose } from './domain/navigation.ts'
+import { defaultRoute, guidedStep, parseRoute, routeUrl, supportsGuidedDemo, validPose } from './domain/navigation.ts'
 import type { CameraPose, Route, Section } from './domain/navigation.ts'
 import { useWorkspace } from './domain/useWorkspace.ts'
 import { latestAssessment, missionList, statusOf } from './domain/workspace.ts'
 import type { AtlasRenderer } from './scene/renderer.ts'
 import { DataPanel } from './ui/DataPanel.tsx'
 import { Exercises, ExerciseTimeline, useExercise } from './ui/Exercises.tsx'
+import { GuidedDemo } from './ui/GuidedDemo.tsx'
 import { Header } from './ui/Header.tsx'
 import { Inspector } from './ui/Inspector.tsx'
 import type { AtlasActions } from './ui/Inspector.tsx'
@@ -36,11 +37,15 @@ export default function App() {
   const engine = useRef<AtlasRenderer | null>(null)
   const cardTrigger = useRef<HTMLElement | null>(null)
   const returnFocus = useRef(false)
+  const returnToGuideStart = useRef(false)
+  const focusDecision = useRef(false)
   const depth = useRef(0)
   const { route } = navigation
   const mission = missions.find(item => item.id === route.missionId) ?? demoMission
   const exercise = route.section === 'exercises' ? mission.exercises.find(item => item.id === route.exerciseId) : undefined
   const player = useExercise(mission, exercise)
+  const step = guidedStep(route)
+  const decisionReached = !!player.timeline && player.state.index >= player.timeline.gate
 
   useEffect(() => {
     depth.current = Number.isInteger(history.state?.kiertorataDepth) ? history.state.kiertorataDepth : 0
@@ -60,8 +65,20 @@ export default function App() {
     setNavigation(parseRoute(navigationUrl(history.state?.kiertorataLocal), latestMissions.current))
   }, [ready])
 
+  useEffect(() => {
+    if (!step && returnToGuideStart.current) {
+      returnToGuideStart.current = false
+      document.getElementById('start-guided-demo')?.focus()
+    }
+    if (step === 'exercise' && decisionReached && focusDecision.current) {
+      focusDecision.current = false
+      document.getElementById('exercise-decision')?.focus()
+    }
+  }, [step, decisionReached])
+
   function navigate(next: Partial<Route>, replace = false) {
     const state = { ...route, ...next }
+    if (!guidedStep(state)) state.guided = undefined
     const url = new URL(routeUrl(state, location.pathname), location.origin)
     const requestedLanguage = new URLSearchParams(location.search).get('lang')
     if (requestedLanguage === 'en' || requestedLanguage === 'fi') url.searchParams.set('lang', requestedLanguage)
@@ -71,8 +88,10 @@ export default function App() {
     const currentLocal = route.missionId === demoMission.id ? undefined : routeUrl(route, location.pathname, true)
     if (destination !== currentUrl || localRoute !== currentLocal) {
       const pose = engine.current?.pose()
-      if (replace) history.replaceState({ kiertorataDepth: depth.current, kiertorataLocal: localRoute, pose }, '', destination)
-      else {
+      if (replace) {
+        const sameCameraTarget = state.missionId === route.missionId && state.view === route.view && state.assetId === route.assetId
+        history.replaceState({ kiertorataDepth: depth.current, kiertorataLocal: localRoute, pose: sameCameraTarget ? pose : undefined }, '', destination)
+      } else {
         history.replaceState({ kiertorataDepth: depth.current, kiertorataLocal: currentLocal, pose }, '', currentUrl)
         depth.current++
         history.pushState({ kiertorataDepth: depth.current, kiertorataLocal: localRoute }, '', destination)
@@ -86,6 +105,33 @@ export default function App() {
     const exerciseAsset = id && mission.assets.find(item => item.id === requested[id])?.id
     navigate({ section: 'exercises', exerciseId: id, assetId: exerciseAsset || route.assetId,
       view: exerciseAsset ? preferredView(mission, exerciseAsset) : route.view, scenarioId: undefined, controlId: undefined, layer: 'structure' })
+  }
+
+  function exitGuide() {
+    returnToGuideStart.current = true
+    focusDecision.current = false
+    navigate({ ...defaultRoute(demoMission.id), guided: undefined, assetId: undefined, scenarioId: undefined, controlId: undefined, exerciseId: undefined }, true)
+  }
+
+  function advanceGuide() {
+    switch (step) {
+      case 'antenna':
+        navigate({ assetId: 'receiver', view: 'cutaway' })
+        break
+      case 'receiver':
+        chooseExercise('H2')
+        break
+      case 'exercise':
+        if (decisionReached) {
+          navigate({ section: 'atlas', assetId: 'receiver', view: 'cutaway', layer: 'controls', controlId: 'SAT-04', exerciseId: undefined })
+        } else if (player.timeline) {
+          focusDecision.current = true
+          player.seek(player.timeline.gate)
+        }
+        break
+      case 'control':
+        exitGuide()
+    }
   }
 
   function closeCard() {
@@ -141,10 +187,14 @@ export default function App() {
   }
 
   const statusFor = (id: string): Status => statusOf(latestAssessment(workspace, mission.id, id))
-  const changeSection = (section: Section) => navigate({ section, card: true })
-  const closePanel = () => navigate({ section: 'atlas' })
+  const changeSection = (section: Section) => navigate({ section, card: true, guided: undefined })
+  const closePanel = () => navigate({ section: 'atlas', guided: undefined })
   const detail = (id: string) => <AssessmentDetails workspace={workspace} missionId={mission.id} controlId={id} />
   const coverage = <Coverage workspace={workspace} mission={mission} />
+  const guide = step && <GuidedDemo step={step} decisionReached={decisionReached} advance={advanceGuide} exit={exitGuide} />
+  const startGuide = supportsGuidedDemo(mission) && route.section === 'atlas' && route.view === 'exterior' && !route.assetId
+    ? () => navigate({ ...defaultRoute(demoMission.id), guided: true, assetId: 'antenna', scenarioId: undefined, controlId: undefined, exerciseId: undefined })
+    : undefined
 
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">{t("Siirry työtilaan")}</a>
@@ -158,17 +208,17 @@ export default function App() {
       }}
         onLayer={layer => navigate({ layer, section: route.section === 'exercises' ? 'exercises' : 'atlas', card: true, scenarioId: undefined, controlId: undefined })} onExplosion={explosion => navigate({ explosion }, true)}
         onReturn={() => { navigate({ view: 'exterior', assetId: undefined, scenarioId: undefined, controlId: undefined }); setRestore(last => ({ id: last.id + 1 })) }}
-        onOpenCard={() => navigate({ card: true, section: 'atlas' })} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
+        onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
         timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
-      {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} />}
+      {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
       {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={logTab} chooseTab={setLogTab}
         controlId={route.controlId} scenarioId={route.scenarioId} chooseControl={actions.selectControl} chooseScenario={id => {
           const assetId = mission.scenarios.find(item => item.id === id)?.assetIds[0]
           navigate({ assetId, scenarioId: id, view: preferredView(mission, assetId) })
         }} close={closePanel} />}
       {route.section === 'data' && <DataPanel key={mission.id} mission={mission} workspace={workspace} ready={ready} update={update} close={closePanel} />}
-      {route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} />}
+      {route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} guide={guide} />}
     </main>
   </div>
 }

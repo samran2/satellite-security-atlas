@@ -79,6 +79,7 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .stage-title h1 { font-size: clamp(31px, 3.9vw, 58px); line-height: 1.08; font-weight: 570; letter-spacing: -.065em; margin: 5px 0 8px; }
 .stage-title p { font-size: 13px; color: #acbacc; }
 .stage-title p span { margin-inline: 3px; }
+.stage-title .guided-demo-start { margin-top: 11px; pointer-events: auto; }
 .scene-host { position: absolute; inset: 0; }
 .scene-host canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .scene-host canvas:active { cursor: grabbing; }
@@ -88,6 +89,7 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .orientation { width: 42px; height: 42px; position: absolute; right: 26px; top: 27px; color: #8c9aaa; opacity: .8; pointer-events: none; }
 .orientation > span { position: absolute; width: 2px; height: 22px; left: 18.5px; top: 8.5px; background: linear-gradient(var(--accent) 45%, transparent 45%, transparent 55%, #818a98 55%); border-radius: 2px; }
 .stage-left { position: absolute; top: 172px; left: 24px; display: grid; gap: 12px; }
+.stage:has(.guided-demo-start) .stage-left { top: 185px; }
 .vertical-tools { display: flex; flex-direction: column; width: max-content; padding: 4px; gap: 3px; border: 1px solid #9db8d03d; border-radius: 12px; background: #101927da; box-shadow: inset 0 1px #dae9fa0c, 0 8px 24px #0004; }
 .tool-icon { display: grid; place-items: center; width: 37px; height: 37px; color: #adbbce; border: 1px solid transparent; border-radius: 7px; background: none; }
 .tool-icon:hover { background: #202c3a; color: var(--text); }
@@ -132,6 +134,11 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .icon-button { background: transparent; border: 1px solid transparent; border-radius: 7px; color: #a8b7c8; display: inline-grid; place-items: center; min-width: 35px; min-height: 35px; padding: 4px; }
 .icon-button:hover { border-color: #324252; background: #202a38; color: #fff; }
 .panel-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #354152 transparent; }
+.guided-demo { margin: 16px 18px 0; padding: 14px; border: 1px solid #456a70; border-radius: 10px; background: #142a33; }
+.guided-demo h2 { font-size: 17px; line-height: 1.2; margin-bottom: 7px; }
+.guided-demo p { color: #c1cfdb; font-size: 13px; line-height: 1.5; }
+.guided-demo .button-row { margin-top: 12px; }
+.workspace-content > .guided-demo { margin: 0 0 16px; }
 .card-content { padding: 22px 20px 25px; }
 .card-content h2 { color: var(--text); font-size: clamp(23px, 2vw, 30px); letter-spacing: -.045em; line-height: 1.13; font-weight: 630; margin: 6px 0 12px; overflow-wrap: anywhere; }
 .card-content h3 { color: var(--text); }
@@ -332,8 +339,10 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
   .mode-label { font-size: 10px; }
   .stage-title h1 { font-size: 31px; margin-top: 8px; }
   .stage-title p { font-size: 11px; }
+  .stage-title .guided-demo-start { min-height: 34px; margin-top: 10px; padding-block: 4px; }
   .orientation { top: 16px; right: 10px; }
   .stage-left { left: 7px; top: 123px; gap: 8px; }
+  .stage:has(.guided-demo-start) .stage-left { top: 136px; }
   .vertical-tools { padding: 2px; gap: 1px; }
   .tool-icon { width: 33px; height: 34px; }
   .tool-icon svg { width: 16px; height: 16px; }
@@ -341,7 +350,7 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
   .pin-dot { width: 15px; height: 15px; }
   .scene-pin { transform: translate(-11px, -50%); }
   .scene-pin[data-side='left'] { transform: translate(calc(-100% + 11px), -50%); }
-  .quick-guide { bottom: 87px; left: 7px; max-width: min(360px, calc(100% - 14px)); padding-left: 7px; font-size: 10.5px; }
+  .quick-guide { bottom: 87px; left: 54px; max-width: min(360px, calc(100% - 61px)); padding-left: 7px; font-size: 10.5px; }
   .stage-bottom { bottom: 44px; max-width: calc(100% - 10px); }
   .view-toggle { gap: 2px; padding: 3px; }
   .view-toggle button { min-height: 33px; gap: 3px; padding-inline: 6px; font-size: 10px; }

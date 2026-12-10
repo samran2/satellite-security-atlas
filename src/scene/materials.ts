@@ -128,7 +128,8 @@ export function satelliteMaterials(onTextureReady: () => void) {
     glass: new MeshPhysicalMaterial({
       color: 0x303734, roughness: 0.21, metalness: 0.29,
       clearcoat: 0.95, clearcoatRoughness: 0.14,
-      iridescence: 0.42, iridescenceIOR: 1.42, iridescenceThicknessRange: [160, 310],
+      iridescence: 0.42, iridescenceIOR: 1.42,
+      iridescenceThicknessMinimum: 160, iridescenceThicknessMaximum: 310,
     }),
   }
   return {

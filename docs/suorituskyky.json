@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-09T23:36:39.572Z",
+  "recordedAt": "2026-12-10T18:48:12.608Z",
   "browser": "Chromium 158.0.8127.108 (headless)",
   "host": {
     "os": "darwin",
@@ -19,12 +19,12 @@
       "targetFps": 45,
       "medianFps": 59.9,
       "frameP95Ms": 16.8,
-      "dragP95Ms": 9.9,
+      "dragP95Ms": 10.4,
       "renderedFramesObserved": 598,
       "callsP95": 43,
-      "trianglesP95": 15072,
-      "transferredBytes": 820659,
-      "decodedBytes": 1683202,
+      "trianglesP95": 17792,
+      "transferredBytes": 824089,
+      "decodedBytes": 1694540,
       "requests": 9,
       "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
     },
@@ -39,12 +39,12 @@
       "targetFps": 30,
       "medianFps": 59.9,
       "frameP95Ms": 16.7,
-      "dragP95Ms": 27.2,
+      "dragP95Ms": 27.6,
       "renderedFramesObserved": 596,
       "callsP95": 43,
-      "trianglesP95": 15072,
-      "transferredBytes": 820359,
-      "decodedBytes": 1683202,
+      "trianglesP95": 17792,
+      "transferredBytes": 823789,
+      "decodedBytes": 1694540,
       "requests": 8,
       "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
     }

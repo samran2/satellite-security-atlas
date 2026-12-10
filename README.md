@@ -8,9 +8,11 @@ The 3D view pairs an orbital dawn backdrop with cool Earth reflections and obliq
 
 ## Try the demo
 
+Choose **Start guided demo** to follow the command link into the receiver cutaway and the H2 decision. The guide links to the SAT-04 acceptance criteria. **Exit guided demo** returns you to the exterior view.
+
 1. Select the **Command link** marker and open the **Command receiver** cutaway.
 2. Select **Earlier command repeats**, open **SAT-04**, and check the acceptance criteria. Switch to the control matrix and return to the same part.
-3. Open **Exercises → H2 Incomplete key rotation**. Play the timeline until the decision point, compare the fictional observations, and save an exercise report.
+3. Open **Exercises → H2 Incomplete key rotation**. Play the timeline until the decision point, compare the fictional observations, and save an exercise memo. Open the saved memo and choose **Download exercise report** to export that run as Markdown.
 4. Open **Assessments**, record a control gap, create a corrective action, and add a retest. Use the separate verification step to update the matrix after an acceptable result.
 5. Open **Data** to preview an XLSX import or export a local JSON backup. The language selector switches between English and Finnish.
 
@@ -28,6 +30,13 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+```
+
+The Pages workflow tests the same English build that it uploads. To run the release smoke test locally, build into `dist-pages` and start the dedicated Playwright suite.
+
+```sh
+VITE_DEMO_LOCALE=en npm run build -- --outDir dist-pages
+npm run test:pages
 ```
 
 - [Architecture and mission model](docs/arkkitehtuuri.md)

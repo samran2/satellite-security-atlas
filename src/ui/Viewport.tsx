@@ -32,13 +32,14 @@ interface Props {
   onExplosion: (value: number) => void
   onReturn: () => void
   onOpenCard: () => void
+  onStartGuide?: () => void
   engine: RefObject<AtlasRenderer | null>
   restore: { id: number; pose?: CameraPose }
   restoreSlider: boolean
   timeline?: ReactNode
 }
 
-export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, engine, restore, restoreSlider, timeline }: Props) {
+export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [quality, setQuality] = useState<Quality>('auto')
@@ -143,6 +144,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
         {route.view === 'overview' && <div className="mode-label">{t('Koko missio')}</div>}
         <h1>{t(mission.name)}</h1>
         <p>{t(mission.payload)} <span aria-hidden="true">·</span> LEO</p>
+        {onStartGuide && <button id="start-guided-demo" type="button" className="button primary guided-demo-start" onClick={onStartGuide}><Play size={14} aria-hidden="true" />{t('Aloita ohjattu demo')}</button>}
       </div>
 
       <div className="stage-left" aria-label={t("Tietokerrokset ja kameran työkalut")}>

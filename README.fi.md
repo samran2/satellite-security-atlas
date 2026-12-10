@@ -24,9 +24,11 @@ npm run preview
 
 ## Viiden minuutin demo
 
+**Aloita ohjattu demo** vie komentolinkistä vastaanottimen leikkaukseen ja H2:n päätöspisteeseen. Näytön hyväksymisehto löytyy SAT-04-kortista.
+
 1. Valitse antennin 3D-nimilappu **Komentolinkki** ja avaa **Komentovastaanotin** leikkauskuvassa. Kierrä kohdetta vetämällä tai nuolinäppäimillä 3D-näkymän ollessa fokuksessa.
 2. Avaa **Aiemman komennon toistuminen**, valitse **SAT-04** ja lue tuoreustarkistuksen hyväksymisehto. Avaa suojausmatriisi ja palaa **Näytä 3D:ssä** -toiminnolla tai selaimen Takaisin-painikkeella.
-3. Avaa **Harjoitukset → H2 Keskeneräinen avainvaihto**. Käytä näkymän alareunan aikajanaa. Vertaile molempien päiden havaintoja ja kirjaa päätös sekä perustelu. Tallenna harjoitusmuistio tulosten tarkistamisen jälkeen.
+3. Avaa **Harjoitukset → H2 Keskeneräinen avainvaihto**. Käytä näkymän alareunan aikajanaa. Vertaile molempien päiden havaintoja ja kirjaa päätös sekä perustelu. Tallenna harjoitusmuistio. Avaa tallennettu muistio ja lataa yksittäisen ajon Markdown-raportti.
 4. Avaa **Arvioinnit**, valitse SAT-04 ja kirjaa kuvitteellinen puute. Lisää korjausjonoon havainto, omistaja ja korjaustoimi. Selaimen päivitys säilyttää tiedot.
 5. Kirjaa korjaustoimelle uusintatesti. **Avaa arviointi uusintatestistä** täyttää arviointilomakkeen näyttötiedot. Tallenna arvio ja vahvista todentaminen erillisessä toiminnossa, jos hyväksymisehto täyttyy. Tarkista SAT-04:n tila ja kattavuus matriisista.
 

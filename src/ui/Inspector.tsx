@@ -124,9 +124,10 @@ function LayerOverview({ mission, route, actions, statusFor }: { mission: Missio
   return <div className="card-content"><p className="card-kicker"><Link2 size={14} />{t("Yhteydet")}</p><h2>{t("Rajapinnat")}</h2><p>{t("Valitse kohde nähdäksesi sen saapuvat ja lähtevät yhteydet.")}</p><div className="content-block"><AssetTree mission={mission} select={actions.selectAsset} /></div></div>
 }
 
-export function Inspector({ mission, route, actions, close, statusFor, detail, coverage }: {
+export function Inspector({ mission, route, actions, close, statusFor, detail, coverage, guide }: {
   mission: Mission; route: Route; actions: AtlasActions; close: () => void; statusFor: (id: string) => Status;
   detail?: (id: string) => React.ReactNode; coverage?: React.ReactNode;
+  guide?: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false)
   const asset = mission.assets.find(item => item.id === route.assetId)
@@ -141,6 +142,7 @@ export function Inspector({ mission, route, actions, close, statusFor, detail, c
       <div className="panel-actions"><button className="icon-button mobile-only" type="button" aria-label={t(expanded ? 'Pienennä korttia' : 'Laajenna kortti')} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><ChevronDown size={17} className={expanded ? '' : 'chevron-up'} /></button><button type="button" className="icon-button" aria-label={t("Sulje kortti")} onClick={close}><X size={18} /></button></div>
     </div>
     <div className="panel-scroll" key={control?.id ?? scenario?.id ?? asset?.id ?? 'home'}>
+      {guide}
       {control ? <ControlContent mission={mission} control={control} status={statusFor(control.id)} actions={actions} details={detail?.(control.id)} />
         : scenario ? <ThreatContent mission={mission} scenario={scenario} actions={actions} />
         : asset ? <AssetContent mission={mission} asset={asset} route={route} actions={actions} statusFor={statusFor} />

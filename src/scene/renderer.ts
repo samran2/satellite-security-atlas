@@ -11,6 +11,20 @@ import { lightSatellite } from './lighting.ts'
 import { createSatellite } from './satellite.ts'
 
 const homeDirection = new Vector3(0.52, 0.64, 1).normalize()
+const detailViews: Record<string, { target: Vector3; direction: Vector3; width: number; height: number } | undefined> = {
+  optics: {
+    target: new Vector3(0.98, 0.02, 0.07),
+    direction: new Vector3(0.66, 0.9, 1).normalize(),
+    width: 2.75,
+    height: 1.42,
+  },
+  receiver: {
+    target: new Vector3(0.026, 0.004, 0.126),
+    direction: new Vector3(0.23, 0.37, 1).normalize(),
+    width: 1.57,
+    height: 1.24,
+  },
+}
 const lineColors = { Komento: 0x7cead9, Telemetria: 0x7ec5ff, Data: 0xb9a7ff, Luottamus: 0xf3cb87, Riippuvuus: 0xa2b4c5 }
 
 interface SceneState { view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
@@ -150,7 +164,9 @@ export class AtlasRenderer {
     this.camera.aspect = this.width / this.height
     this.camera.updateProjectionMatrix()
     this.applyQuality()
-    if (this.autoFit && !this.firstFrame && Math.abs(oldAspect - this.camera.aspect) > 0.38 && !this.state.assetId) this.focus(true)
+    const aspectChange = Math.abs(oldAspect - this.camera.aspect)
+    const detail = this.state.view === 'close' && detailViews[this.state.assetId ?? '']
+    if (this.autoFit && !this.firstFrame && (detail ? aspectChange > 0.04 : !this.state.assetId && aspectChange > 0.38)) this.focus(true)
     this.invalidate()
   }
 
@@ -256,6 +272,14 @@ export class AtlasRenderer {
   private focus(immediate: boolean) {
     const { view, assetId } = this.state
     const part = this.model.parts.get(assetId ?? '')
+    const detail = view === 'close' && detailViews[assetId ?? '']
+    if (detail && part?.asset.kind === 'Satelliitin osa') {
+      const target = part.node.localToWorld(detail.target.clone())
+      const frameHeight = Math.max(detail.height, detail.width / this.camera.aspect)
+      const distance = Math.max(this.controls.minDistance, frameHeight / (2 * Math.tan(this.camera.fov * Math.PI / 360)))
+      this.setCamera(detail.direction.clone().multiplyScalar(distance).add(target), target, immediate)
+      return
+    }
     const targetX = view === 'exterior' && !part && this.camera.aspect < 0.92 ? -0.44 : 0.39
     const target = new Vector3(targetX, view === 'overview' ? -0.4 : 0.1, 0)
     let distance = Math.max(11.45, 14.15 / this.camera.aspect)

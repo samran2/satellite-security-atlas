@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test'
+
+test('English production build serves the 3D view and deep links at the Pages path', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const background = page.waitForResponse(response => response.url().endsWith('/media/orbit-dawn.jpg'))
+  await page.goto('./')
+  const landing = new URL(page.url())
+  expect(landing.pathname).toBe('/satellite-security-atlas/')
+  expect(landing.search).toBe('')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page).toHaveTitle('Orbit Atlas — Satellite Security Atlas')
+  const stage = page.getByRole('region', { name: 'Mission 3D view' })
+  await expect(stage).toHaveAttribute('data-render-state', 'ready')
+  await expect(stage.getByRole('heading', { name: 'Orbit-01' })).toBeVisible()
+  const image = await background
+  expect(image.ok()).toBe(true)
+  expect(image.url()).toBe(new URL('media/orbit-dawn.jpg', landing).href)
+
+  const layers = stage.getByRole('group', { name: 'Layers', exact: true })
+  const structure = layers.getByRole('button', { name: 'Structure', exact: true })
+  const connections = layers.getByRole('button', { name: 'Connections', exact: true })
+  await expect(structure).toHaveAttribute('aria-pressed', 'true')
+  await connections.click()
+  await expect(connections).toHaveAttribute('aria-pressed', 'true')
+
+  const sky = stage.locator('.sky')
+  await expect(sky).toHaveCSS('animation-play-state', 'running')
+  await stage.getByRole('button', { name: 'Pause background motion', exact: true }).click()
+  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await stage.getByRole('button', { name: 'Play background motion', exact: true }).click()
+  await expect(sky).toHaveCSS('animation-play-state', 'running')
+
+  const interior = page.waitForResponse(response => /\/assets\/interior-[\w-]+\.js$/.test(response.url()))
+  await page.goto('?kuva=cutaway&kohde=receiver')
+  await expect(page.getByRole('heading', { name: 'Command receiver', exact: true })).toBeVisible()
+  await expect(stage).toHaveAttribute('data-render-state', 'ready')
+  await expect(stage.getByRole('button', { name: 'Cutaway', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const chunk = await interior
+  expect(chunk.ok()).toBe(true)
+  expect(new URL(chunk.url()).pathname).toMatch(/^\/satellite-security-atlas\/assets\//)
+  await expect(stage.getByRole('button', { name: 'Select Command receiver in 3D', exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('guided Pages demo reaches the H2 decision and the SAT-04 acceptance criteria', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start guided demo', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Command link antenna', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Open receiver cutaway', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Command receiver', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Start H2 exercise', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Incomplete key rotation', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Go to decision point', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'What evidence do you need before resuming command operations?', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Show SAT-04 acceptance criteria', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Acceptance criteria', exact: true })).toBeVisible()
+  await expect(page.getByText('A fresh test command executes once in the simulator.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Finish guided demo', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Start guided demo', exact: true })).toBeVisible()
+})

@@ -87,7 +87,12 @@ export const exerciseEventSchema = z.strictObject({
 const exerciseRun = z.strictObject({
   id: identifier, missionId: identifier, exerciseId: identifier, seed: z.number().int().min(1).max(2147483647), completedAt: moment,
   decision: label, reason: note, events: z.array(exerciseEventSchema).min(1).max(60),
-})
+  observationIds: z.array(identifier).max(60).optional(), followUp: note.optional(), controlIds: z.array(identifier).max(200).optional(),
+}).refine(run => {
+  if (!run.observationIds) return true
+  const observations = new Set(run.events.filter(event => event.phase !== 'Päätöspiste').map(event => event.id))
+  return new Set(run.observationIds).size === run.observationIds.length && run.observationIds.every(id => observations.has(id))
+}, { path: ['observationIds'], message: 'Raportin havaintovalinta ei vastaa harjoitusajon tapahtumia.' })
 
 export const workspaceSchema = z.strictObject({
   schemaVersion: z.literal(2), revision: z.number().int().min(0), missions: z.array(missionSchema).max(30),

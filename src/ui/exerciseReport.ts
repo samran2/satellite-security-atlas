@@ -1,0 +1,87 @@
+import { t } from '../i18n.ts'
+import type { Mission } from '../domain/mission.ts'
+import type { ExerciseEvent, ExerciseRun } from '../domain/schema.ts'
+
+function markdownLine(line: string) {
+  return line.trim()
+    .replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
+    .replace(/[\\`*_[\]#|~=]/g, '\\$&')
+    .replace(/^[-+]/, '\\$&')
+    .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2')
+}
+
+function paragraphs(text: string) {
+  return text.replace(/\r\n?/g, '\n').split('\n').map(markdownLine).join('\n')
+}
+
+function utc(iso: string) {
+  return iso.replace('T', ' ').replace(/(?:\.0+)?Z$/, ' UTC')
+}
+
+function observationText(event: ExerciseEvent) {
+  return [
+    `### ${markdownLine(t(event.source))}`,
+    '',
+    `${t(event.phase)} · ${t(event.quality)}`,
+    '',
+    `- **${t('Tapahtuma-aika')}** ${utc(event.time)}`,
+    `- **${t('Vastaanottoaika')}** ${utc(event.received)}`,
+    '',
+    paragraphs(t(event.text)),
+    '',
+    ...(event.uncertainty ? [`**${t('Epävarmuus')}** ${paragraphs(t(event.uncertainty))}`, ''] : []),
+  ]
+}
+
+export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
+  const exercise = mission.exercises.find(item => item.id === run.exerciseId)
+  const controlIds = run.controlIds ?? exercise?.controls ?? []
+  const selectedIds = new Set(run.observationIds)
+  const observations = run.events.filter(event => selectedIds.has(event.id))
+  const legacyOutcomes = run.observationIds === undefined ? run.events.filter(event => event.phase === 'Tuloksen tarkistus') : []
+  const observationNote = run.observationIds === undefined
+    ? 'Tallennetussa muistiossa ei ole havaintovalintaa.'
+    : 'Havaintoja ei valittu.'
+
+  return [
+    `# ${t('Harjoitusmuistio')} · ${markdownLine(run.exerciseId)}${exercise ? ` · ${markdownLine(t(exercise.title))}` : ''}`,
+    '',
+    t('Harjoitusaineisto on synteettistä.'),
+    '',
+    `- **${t('Missio')}** ${markdownLine(t(mission.name))}`,
+    `- **${t('Valmistunut')}** ${utc(run.completedAt)}`,
+    `- **${t('Harjoituksen siemen')}** ${run.seed}`,
+    '',
+    `## ${t('Päätös')}`,
+    '',
+    paragraphs(t(run.decision)),
+    '',
+    `## ${t('Päätöksen perustelu')}`,
+    '',
+    paragraphs(run.reason),
+    '',
+    `## ${t('Raporttiin valitut havainnot')}`,
+    '',
+    ...(observations.length ? observations.flatMap(observationText) : [t(observationNote), '']),
+    ...(legacyOutcomes.length ? [`## ${t('Tuloksen tarkistus')}`, '', ...legacyOutcomes.flatMap(observationText)] : []),
+    `## ${t('Avoimet kysymykset ja jatkotoimet')}`,
+    '',
+    run.followUp?.trim() ? paragraphs(run.followUp) : t('Avoimia kysymyksiä tai jatkotoimia ei kirjattu.'),
+    '',
+    `## ${t('Suojausviitteet')}`,
+    '',
+    controlIds.length ? controlIds.map(markdownLine).join(', ') : t('Suojausviitteitä ei kirjattu.'),
+    '',
+  ].join('\n')
+}
+
+export function downloadExerciseReport(run: ExerciseRun, mission: Mission) {
+  const uri = URL.createObjectURL(new Blob([exerciseReportMarkdown(run, mission)], { type: 'text/markdown;charset=utf-8' }))
+  const anchor = document.createElement('a')
+  anchor.href = uri
+  anchor.download = `orbit-atlas-${run.exerciseId}-${run.completedAt.slice(0, 10)}-${run.id.slice(0, 8)}.md`
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(uri), 1000)
+}

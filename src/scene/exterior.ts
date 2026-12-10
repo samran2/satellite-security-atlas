@@ -84,27 +84,43 @@ export function radar(m: SatelliteMaterials) {
   const group = new Group()
   const array = new Group()
   array.rotation.x = -0.94
-  // The segmented face represents the aperture at the level visible in public imagery.
+  // Shallow rails and deployment joints give the illustrated aperture a readable edge in close-up.
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.43
     roundedBox(array, m.carbon, [1.416, 0.93, 0.08], [x, 0, 0], 0.014)
     roundedBox(array, m.shade, [1.364, 0.871, 0.016], [x, 0, 0.042], 0.007)
-    const surface = new Mesh(new PlaneGeometry(1.34, 0.842), m.radar)
+    const surface = new Mesh(new PlaneGeometry(1.326, 0.822), m.radar)
     surface.position.set(x, 0, 0.051)
     array.add(surface)
-    for (const y of [-0.449, 0.449]) {
-      box(array, m.shade, [1.402, 0.025, 0.073], [x, y, 0.011])
-      for (const offset of [-0.6, 0.6]) fastener(array, m, [x + offset, y, 0.052], 'z', 0.011)
+    for (const y of [-0.447, 0.447]) {
+      box(array, m.metal, [1.391, 0.027, 0.037], [x, y, 0.043])
+      box(array, m.shade, [1.35, 0.01, 0.012], [x, y * 0.946, 0.054])
+      for (const offset of [-0.596, 0, 0.596]) fastener(array, m, [x + offset, y, 0.064], 'z', 0.011)
+    }
+    for (const edge of [-0.687, 0.687]) {
+      box(array, m.metal, [0.022, 0.871, 0.036], [x + edge, 0, 0.043])
+      box(array, m.shade, [0.01, 0.842, 0.009], [x + edge * 0.974, 0, 0.053])
     }
     for (const y of [-0.258, 0.258]) {
       box(array, m.metal, [1.39, 0.039, 0.042], [x, y, -0.05])
-      if (section < 2) cylinder(array, m.titanium, [0.034, 0.034], 0.101, [x + 0.715, y, -0.047], 'x', 12)
+      if (section < 2) {
+        const seam = x + 0.715
+        cylinder(array, m.titanium, [0.022, 0.022], 0.158, [seam, y, -0.047], 'x', 12)
+        cylinder(array, m.shade, [0.034, 0.034], 0.047, [seam, y, -0.047], 'x', 12)
+        for (const direction of [-1, 1]) {
+          box(array, m.metal, [0.108, 0.084, 0.034], [seam + direction * 0.081, y, -0.045])
+          cylinder(array, m.metal, [0.031, 0.031], 0.043, [seam + direction * 0.048, y, -0.047], 'x', 12)
+        }
+      }
     }
   }
   group.add(array)
   for (const x of [-0.7, 0.7]) {
-    strut(group, m.metal, [x, 0.13, -0.44], [x * 1.65, 0.03, -0.067], 0.044)
-    strut(group, m.shade, [x, -0.21, -0.42], [x * 1.65, -0.1, 0.04], 0.036)
+    box(group, m.metal, [0.22, 0.41, 0.045], [x, -0.04, -0.315])
+    for (const y of [-0.184, 0.104]) fastener(group, m, [x, y, -0.291], 'z', 0.02)
+    strut(group, m.metal, [x, 0.13, -0.291], [x * 1.65, 0.03, -0.067], 0.044)
+    strut(group, m.shade, [x, -0.21, -0.291], [x * 1.65, -0.1, 0.04], 0.036)
+    cylinder(group, m.titanium, [0.052, 0.052], 0.16, [x * 1.65, -0.04, -0.027], 'x', 12)
   }
   return batchMeshes(group)
 }

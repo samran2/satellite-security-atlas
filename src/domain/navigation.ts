@@ -13,6 +13,7 @@ export type Layer = typeof layers[number]
 export type Framework = typeof frameworks[number]
 export type MatrixFilter = typeof matrixFilters[number]
 export type Quality = 'auto' | 'light' | 'high'
+export type GuidedStep = 'antenna' | 'receiver' | 'exercise' | 'control'
 
 export interface CameraPose { position: Point; target: Point }
 
@@ -30,6 +31,7 @@ export interface Route {
   filter: MatrixFilter
   explosion: number
   card: boolean
+  guided?: boolean
 }
 
 export function defaultRoute(missionId: string): Route {
@@ -38,6 +40,23 @@ export function defaultRoute(missionId: string): Route {
 
 function option<T extends string>(list: readonly T[], candidate: string | null, fallback: T): T {
   return list.find(item => item === candidate) ?? fallback
+}
+
+export function supportsGuidedDemo(mission: Mission) {
+  return mission.id === 'kiertorata-01'
+    && mission.assets.some(asset => asset.id === 'antenna' && asset.kind === 'Satelliitin osa')
+    && mission.assets.some(asset => asset.id === 'receiver' && asset.kind === 'Satelliitin osa' && asset.anchor.interior)
+    && mission.exercises.some(exercise => exercise.id === 'H2')
+    && mission.controls.some(control => control.id === 'SAT-04')
+}
+
+export function guidedStep(route: Route): GuidedStep | undefined {
+  if (!route.guided || route.missionId !== 'kiertorata-01' || !route.card) return
+  if (route.section === 'exercises' && route.exerciseId === 'H2') return 'exercise'
+  if (route.section !== 'atlas' || route.scenarioId) return
+  if (route.assetId === 'receiver' && route.controlId === 'SAT-04') return 'control'
+  if (route.controlId) return
+  if (route.assetId === 'antenna' || route.assetId === 'receiver') return route.assetId
 }
 
 export function parseRoute(url: URL, missions: Mission[]): { route: Route; missing: string[] } {
@@ -70,6 +89,7 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
       filter: option(matrixFilters, query.get('suodatin'), base.filter),
       explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
       card: query.get('kortti') !== '0',
+      guided: query.get('opastus') === '1' && supportsGuidedDemo(mission) ? true : undefined,
     },
     missing,
   }
@@ -92,6 +112,7 @@ export function routeUrl(route: Route, basePath: string, privateState = false) {
   if (route.filter !== baseline.filter) query.set('suodatin', route.filter)
   if (route.explosion !== baseline.explosion) query.set('hajotus', String(route.explosion))
   if (!route.card) query.set('kortti', '0')
+  if (guidedStep(route)) query.set('opastus', '1')
   return query.size ? `${basePath}?${query}` : basePath
 }
 
