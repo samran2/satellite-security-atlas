@@ -1,5 +1,5 @@
 import { t } from './i18n.ts'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleAlert, X } from 'lucide-react'
 import { demoMission } from './data/mission.ts'
 import { controlAssets } from './domain/mission.ts'
@@ -20,6 +20,13 @@ import { Viewport } from './ui/Viewport.tsx'
 import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.tsx'
 import type { LogTab } from './ui/Worklog.tsx'
 
+const DeviceTestPanel = lazy(() => import('./ui/DeviceTestPanel.tsx'))
+
+function isDeviceTestRoute(route: Route) {
+  return route.missionId === demoMission.id && route.section === 'atlas' && route.view === 'exterior'
+    && route.layer === 'structure' && route.card && !route.assetId && !route.controlId && !route.scenarioId
+}
+
 function preferredView(mission: Mission, assetId: string | undefined) {
   const asset = mission.assets.find(item => item.id === assetId)
   if (asset && asset.kind !== 'Satelliitin osa') return 'overview'
@@ -35,12 +42,14 @@ export default function App() {
   const [logTab, setLogTab] = useState<LogTab>('assessment')
   const [restore, setRestore] = useState<{ id: number; pose?: CameraPose }>({ id: 0 })
   const engine = useRef<AtlasRenderer | null>(null)
+  const stage = useRef<HTMLElement>(null)
   const cardTrigger = useRef<HTMLElement | null>(null)
   const returnFocus = useRef(false)
   const returnToGuideStart = useRef(false)
   const focusDecision = useRef(false)
   const depth = useRef(0)
   const { route } = navigation
+  const deviceTest = isDeviceTestRoute(route) && new URLSearchParams(location.search).get('device-test') === '1'
   const mission = missions.find(item => item.id === route.missionId) ?? demoMission
   const exercise = route.section === 'exercises' ? mission.exercises.find(item => item.id === route.exerciseId) : undefined
   const player = useExercise(mission, exercise)
@@ -82,6 +91,7 @@ export default function App() {
     const url = new URL(routeUrl(state, location.pathname), location.origin)
     const requestedLanguage = new URLSearchParams(location.search).get('lang')
     if (requestedLanguage === 'en' || requestedLanguage === 'fi') url.searchParams.set('lang', requestedLanguage)
+    if (deviceTest && isDeviceTestRoute(state)) url.searchParams.set('device-test', '1')
     const destination = `${url.pathname}${url.search}`
     const currentUrl = `${location.pathname}${location.search}`
     const localRoute = state.missionId === demoMission.id ? undefined : routeUrl(state, location.pathname, true)
@@ -202,13 +212,15 @@ export default function App() {
     {navigation.missing.length > 0 && <div className="banner" role="status"><CircleAlert size={18} /><span>{t("Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.")}</span><button type="button" className="icon-button" aria-label={t("Sulje ilmoitus")} onClick={() => navigate({}, true)}><X size={16} /></button></div>}
     {failure && <div className="banner" role="alert"><CircleAlert size={18} /><span>{t("Paikallinen tallennus ·")} {t(failure)}</span></div>}
     <main id="workspace" className={`workbench workspace-${route.section} ${route.card ? 'has-card' : ''}`} tabIndex={-1}>
-      <Viewport key={mission.id} mission={mission} route={route} onSelect={actions.selectAsset} onView={view => {
+      <Viewport key={mission.id} mission={mission} route={route} stageRef={stage} deviceTest={deviceTest} onSelect={(id, from) => {
+        if (!deviceTest || from) actions.selectAsset(id, from)
+      }} onView={view => {
         const assetId = view === 'close' && !route.assetId ? mission.assets.find(asset => asset.kind === 'Satelliitin osa')?.id : route.assetId
         navigate({ view, assetId })
       }}
         onLayer={layer => navigate({ layer, section: route.section === 'exercises' ? 'exercises' : 'atlas', card: true, scenarioId: undefined, controlId: undefined })} onExplosion={explosion => navigate({ explosion }, true)}
         onReturn={() => { navigate({ view: 'exterior', assetId: undefined, scenarioId: undefined, controlId: undefined }); setRestore(last => ({ id: last.id + 1 })) }}
-        onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
+        onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={deviceTest ? undefined : startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
         timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
       {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
@@ -218,7 +230,9 @@ export default function App() {
           navigate({ assetId, scenarioId: id, view: preferredView(mission, assetId) })
         }} close={closePanel} />}
       {route.section === 'data' && <DataPanel key={mission.id} mission={mission} workspace={workspace} ready={ready} update={update} close={closePanel} />}
-      {route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} guide={guide} />}
+      {deviceTest
+        ? <Suspense fallback={<aside className="side-panel" aria-busy="true" />}><DeviceTestPanel stage={stage} resetCamera={() => setRestore(last => ({ id: last.id + 1 }))} /></Suspense>
+        : route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} guide={guide} />}
     </main>
   </div>
 }

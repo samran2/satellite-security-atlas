@@ -26,6 +26,8 @@ const motionKey = 'kiertorata-taustaliike'
 interface Props {
   mission: Mission
   route: Route
+  stageRef: RefObject<HTMLElement | null>
+  deviceTest: boolean
   onSelect: (id: string, from?: HTMLElement) => void
   onView: (view: View) => void
   onLayer: (layer: Layer) => void
@@ -39,7 +41,7 @@ interface Props {
   timeline?: ReactNode
 }
 
-export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
+export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [quality, setQuality] = useState<Quality>('auto')
@@ -117,7 +119,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
   }
 
   return (
-    <section className="stage" aria-label={t("Mission 3D-näkymä")} data-render-state={status}>
+    <section ref={stageRef} className="stage" aria-label={t("Mission 3D-näkymä")} data-render-state={status} data-quality={quality}>
       <div className="sky" aria-hidden="true" data-playing={backgroundPlaying} />
       <div className="scene-host" ref={host}>
         <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t("Kierrettävä 3D-satelliitti")}
@@ -155,7 +157,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
           <div role="group" aria-label={t("Kamera")} className="vertical-tools">
             <button type="button" className="tool-icon" title={t("Lähennä")} aria-label={t("Lähennä")} onClick={() => engine.current?.zoom(0.82)}><Plus size={18} /></button>
             <button type="button" className="tool-icon" title={t("Loitonna")} aria-label={t("Loitonna")} onClick={() => engine.current?.zoom(1.22)}><Minus size={18} /></button>
-            <button type="button" className="tool-icon" title={t("Takaisin satelliittiin")} aria-label={t("Takaisin satelliittiin")} onClick={onReturn}><Crosshair size={17} /></button>
+            {!deviceTest && <button type="button" className="tool-icon" title={t("Takaisin satelliittiin")} aria-label={t("Takaisin satelliittiin")} onClick={onReturn}><Crosshair size={17} /></button>}
           </div>
         )}
       </div>
@@ -163,7 +165,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
       {status === 'failed' && <div className="no-webgl" role="status"><Box size={28} /><h2>{t("3D-näkymä ei ole käytettävissä")}</h2><p>{t("Kohteet ovat käytettävissä luettelossa.")}</p><div className="button-row"><button className="button" type="button" onClick={() => { setQuality('light'); setGeneration(value => value + 1) }}><RotateCcw size={15} />{t("Yritä uudelleen")}</button><button className="button primary" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button></div></div>}
       {status === 'loading' && <p className="scene-loading" role="status">{t("Ladataan satelliittia…")}</p>}
 
-      {help && !timeline && status !== 'failed' && <aside className="quick-guide" aria-label={t("3D-pikaopaste")}><CircleHelp size={17} /><span>{t("Vedä kiertääksesi. Lähennä rullalla tai nipistämällä. Valitse osa napauttamalla.")}</span><button type="button" className="icon-button" aria-label={t("Sulje opaste")} onClick={dismissHelp}><X size={15} /></button></aside>}
+      {help && !deviceTest && !timeline && status !== 'failed' && <aside className="quick-guide" aria-label={t("3D-pikaopaste")}><CircleHelp size={17} /><span>{t("Vedä kiertääksesi. Lähennä rullalla tai nipistämällä. Valitse osa napauttamalla.")}</span><button type="button" className="icon-button" aria-label={t("Sulje opaste")} onClick={dismissHelp}><X size={15} /></button></aside>}
 
       {(status !== 'failed' || timeline) && (
         <div className="stage-bottom">
@@ -184,7 +186,7 @@ export function Viewport({ mission, route, onSelect, onView, onLayer, onExplosio
             {backgroundPlaying ? <Pause size={16} /> : <Play size={16} />}
             <span aria-hidden="true">{t(backgroundPlaying ? 'Tauota tausta' : 'Jatka taustaa')}</span>
           </button>
-          <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>
+          {!deviceTest && <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>}
           {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">{t("Tarkka")}</option></select><ChevronDown size={12} /></label>}
         </div>
       </div>

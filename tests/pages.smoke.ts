@@ -43,6 +43,15 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(errors).toEqual([])
 })
 
+test('the device test loads its controls at the Pages path', async ({ page }) => {
+  await page.goto('?device-test=1')
+  const stage = page.getByRole('region', { name: 'Mission 3D view' })
+  await expect(stage).toHaveAttribute('data-render-state', 'ready')
+  const panel = page.getByRole('complementary', { name: 'Device test', exact: true })
+  await panel.getByRole('button', { name: 'Prepare measurement', exact: true }).click()
+  await expect(panel.getByRole('status')).toHaveText('Ready. Start dragging on the satellite.')
+})
+
 test('guided Pages demo reaches the H2 decision and the SAT-04 acceptance criteria', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Start guided demo', exact: true }).click()

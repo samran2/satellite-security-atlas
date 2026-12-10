@@ -8,6 +8,7 @@ import type { ImportPlan } from '../domain/transfer.ts'
 import type { UpdateWorkspace } from '../domain/useWorkspace.ts'
 import { localDate } from '../domain/workspace.ts'
 import { ReferenceLink } from './Inspector.tsx'
+import { saveJson } from './download.ts'
 
 const fieldLabels: Record<string, string> = {
   title: 'Otsikko', name: 'Nimi', id: 'Tunniste', segment: 'Osa-alue', function: 'Suojaustehtävä', referenceRaw: 'Alkuperäinen viite',
@@ -15,15 +16,6 @@ const fieldLabels: Record<string, string> = {
   originalStatus: 'Tuotu tila', evidence: 'Näyttö', evidenceId: 'Näyttöviite', reviewer: 'Arvioija', assessedOn: 'Arviointipäivä',
   owner: 'Omistaja', due: 'Määräpäivä', action: 'Korjaustoimi', applicability: 'Soveltuvuus', implementation: 'Toteutuksen tila',
   description: 'Kuvaus', url: 'Lähdeosoite', publisher: 'Julkaisija', scope: 'Soveltamisala', datasetVersion: 'Aineistoversio',
-}
-
-function saveJson(filename: string, value: string) {
-  const uri = URL.createObjectURL(new Blob([value], { type: 'application/json' }))
-  const anchor = document.createElement('a')
-  anchor.href = uri
-  anchor.download = filename
-  anchor.click()
-  setTimeout(() => URL.revokeObjectURL(uri), 1000)
 }
 
 export function DataPanel({ mission, workspace, ready, update, close }: {

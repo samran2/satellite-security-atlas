@@ -16,6 +16,8 @@ Choose **Start guided demo** to follow the command link into the receiver cutawa
 4. Open **Assessments**, record a control gap, create a corrective action, and add a retest. Use the separate verification step to update the matrix after an acceptable result.
 5. Open **Data** to preview an XLSX import or export a local JSON backup. The language selector switches between English and Finnish.
 
+To measure the demo on a particular device, open the [device test](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=en). Prepare a run, drag the satellite for ten seconds, and download the measurement as a local JSON file.
+
 ## Run locally
 
 Use Node.js 24 and npm. The development server opens on [http://127.0.0.1:5173](http://127.0.0.1:5173) by default. Local builds default to Finnish. The Pages workflow sets `VITE_DEMO_LOCALE=en` for the public deployment.

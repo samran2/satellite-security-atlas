@@ -32,6 +32,8 @@ npm run preview
 4. Avaa **Arvioinnit**, valitse SAT-04 ja kirjaa kuvitteellinen puute. Lisää korjausjonoon havainto, omistaja ja korjaustoimi. Selaimen päivitys säilyttää tiedot.
 5. Kirjaa korjaustoimelle uusintatesti. **Avaa arviointi uusintatestistä** täyttää arviointilomakkeen näyttötiedot. Tallenna arvio ja vahvista todentaminen erillisessä toiminnossa, jos hyväksymisehto täyttyy. Tarkista SAT-04:n tila ja kattavuus matriisista.
 
+[Laitemittauksessa](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=fi) voit mitata kymmenen sekunnin kameravedon selaimessa ja tallentaa tuloksen JSON-tiedostona.
+
 ## Testit
 
 ```sh

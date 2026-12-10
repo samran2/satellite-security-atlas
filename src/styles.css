@@ -134,6 +134,12 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .icon-button { background: transparent; border: 1px solid transparent; border-radius: 7px; color: #a8b7c8; display: inline-grid; place-items: center; min-width: 35px; min-height: 35px; padding: 4px; }
 .icon-button:hover { border-color: #324252; background: #202a38; color: #fff; }
 .panel-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #354152 transparent; }
+.device-test .card-content { display: grid; align-content: start; gap: 12px; }
+.device-test .device-test-status { min-height: 2lh; color: var(--accent); }
+.device-test-result { display: grid; gap: 12px; justify-items: start; }
+.device-test-result dl { width: 100%; margin: 0; border-top: 1px solid var(--line); }
+.device-test-result dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.device-test-result dd { margin: 0; color: var(--text); font-family: var(--mono); white-space: nowrap; }
 .guided-demo { margin: 16px 18px 0; padding: 14px; border: 1px solid #456a70; border-radius: 10px; background: #142a33; }
 .guided-demo h2 { font-size: 17px; line-height: 1.2; margin-bottom: 7px; }
 .guided-demo p { color: #c1cfdb; font-size: 13px; line-height: 1.5; }
