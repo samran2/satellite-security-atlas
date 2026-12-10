@@ -22,26 +22,30 @@ function solarTexture() {
     for (let col = 0; col < 10; col++) {
       for (let row = 0; row < 8; row++) {
         const x = 8 + col * 95
-        const y = 10 + row * 98
-        const cell = ctx.createLinearGradient(x, y, x + 90, y + 93)
+        const y = 11 + row * 96 + (row >= 4 ? 25 : 0)
+        const cell = ctx.createLinearGradient(x, y, x + 90, y + 86)
         cell.addColorStop(0, shades[(row + col * 3 + col * row) % shades.length])
         cell.addColorStop(1, '#121c2c')
         ctx.fillStyle = cell
         ctx.beginPath()
-        ctx.roundRect(x, y, 90, 93, 5)
+        ctx.roundRect(x, y, 90, 86, 5)
         ctx.fill()
         ctx.strokeStyle = '#526177'
         ctx.lineWidth = 1.1
         ctx.stroke()
         ctx.fillStyle = 'rgba(176,189,207,.31)'
-        for (let finger = 9; finger <= 88; finger += 6) ctx.fillRect(x + 3, y + finger, 84, 0.78)
+        for (let finger = 9; finger <= 81; finger += 6) ctx.fillRect(x + 3, y + finger, 84, 0.78)
         ctx.fillStyle = '#7b7f9a'
-        ctx.fillRect(x + 4, y + 4, 1.7, 85)
-        ctx.fillRect(x + 84, y + 4, 1.7, 85)
+        ctx.fillRect(x + 4, y + 4, 1.7, 78)
+        ctx.fillRect(x + 84, y + 4, 1.7, 78)
         ctx.fillStyle = '#b2a28a'
-        for (const tab of [20, 67]) ctx.fillRect(x + tab, y + 91, 4, 7)
+        for (const tab of [20, 67]) ctx.fillRect(x + tab, y + 84, 4, 5)
       }
     }
+    ctx.fillStyle = '#4d5967'
+    ctx.fillRect(6, 390, 948, 20)
+    ctx.fillStyle = '#657181'
+    ctx.fillRect(6, 391, 948, 1)
     ctx.fillStyle = '#9f8b66'
     ctx.fillRect(11, 797, 935, 1.5)
   })
@@ -60,9 +64,11 @@ function radarTexture() {
         ctx.fillRect(x, y, 46, 56.5)
         ctx.fillStyle = '#d1dce81b'
         ctx.fillRect(x, y, 46, 1)
-        for (let line = 4; line < 55; line += 4) {
-          ctx.fillStyle = (line + row) % 3 ? '#050b1224' : '#f2f5f114'
-          ctx.fillRect(x + 2, y + line, 42, .65)
+        ctx.fillStyle = '#1219226b'
+        for (let line = 4; line < 55; line += 6) {
+          for (let point = 3; point < 45; point += 6) {
+            ctx.fillRect(x + point, y + line, 1.5, 1.5)
+          }
         }
       }
     }

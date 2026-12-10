@@ -52,24 +52,26 @@ export function hull(m: SatelliteMaterials) {
 
 export function wings(m: SatelliteMaterials) {
   const group = new Group()
-  // Five photovoltaic sections with narrow joints across the deployed wing.
+  const sectionWidth = 1.23
+  const edgeX = sectionWidth / 2 - 0.01
+  // Open gaps and hinge barrels separate the five photovoltaic sections.
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.37
-    roundedBox(group, m.carbon, [1.32, 1.41, 0.045], [x, 0, 0], 0.012)
-    const cells = new Mesh(new PlaneGeometry(1.279, 1.36), m.solar)
+    roundedBox(group, m.carbon, [sectionWidth, 1.41, 0.045], [x, 0, 0], 0.012)
+    const cells = new Mesh(new PlaneGeometry(sectionWidth - 0.041, 1.36), m.solar)
     cells.position.set(x, 0, 0.024)
     group.add(cells)
     for (const y of [-0.694, 0.694]) {
-      box(group, m.metal, [1.31, 0.023, 0.057], [x, y, 0])
+      box(group, m.metal, [sectionWidth - 0.01, 0.023, 0.057], [x, y, 0])
     }
-    for (const edge of [-0.65, 0.65]) {
+    for (const edge of [-edgeX, edgeX]) {
       box(group, m.shade, [0.022, 1.38, 0.058], [x + edge, 0, 0])
       for (const y of [-0.52, 0.52]) fastener(group, m, [x + edge, y, 0.032], 'z', 0.009)
     }
-    box(group, m.shade, [1.26, 0.031, 0.031], [x, 0, -0.032])
+    box(group, m.shade, [sectionWidth - 0.06, 0.031, 0.031], [x, 0, -0.032])
     if (section < 2) {
       for (const y of [-0.48, 0.48]) {
-        cylinder(group, m.titanium, [0.041, 0.041], 0.135, [x + 0.685, y, -0.012], 'x', 16)
+        cylinder(group, m.titanium, [0.041, 0.041], 0.22, [x + 0.685, y, -0.012], 'x', 16)
       }
     }
   }
@@ -93,12 +95,12 @@ export function radar(m: SatelliteMaterials) {
     surface.position.set(x, 0, 0.051)
     array.add(surface)
     for (const y of [-0.447, 0.447]) {
-      box(array, m.metal, [1.391, 0.027, 0.037], [x, y, 0.043])
+      box(array, m.metal, [1.391, 0.018, 0.037], [x, y, 0.043])
       box(array, m.shade, [1.35, 0.01, 0.012], [x, y * 0.946, 0.054])
       for (const offset of [-0.596, 0, 0.596]) fastener(array, m, [x + offset, y, 0.064], 'z', 0.011)
     }
     for (const edge of [-0.687, 0.687]) {
-      box(array, m.metal, [0.022, 0.871, 0.036], [x + edge, 0, 0.043])
+      box(array, m.metal, [0.015, 0.871, 0.036], [x + edge, 0, 0.043])
       box(array, m.shade, [0.01, 0.842, 0.009], [x + edge * 0.974, 0, 0.053])
     }
     for (const y of [-0.258, 0.258]) {
