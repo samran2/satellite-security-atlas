@@ -248,6 +248,8 @@ export class AtlasRenderer {
 
   private applyQuality() {
     const { quality } = this.state
+    const enableEarthDetail = quality === 'high' || (quality === 'auto' && this.width >= 900)
+    this.earth.setDetailEnabled(enableEarthDetail && this.renderer.capabilities.maxTextureSize >= 4096)
     const shadows = quality === 'high' || (quality === 'auto' && this.width >= 600)
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows
@@ -442,6 +444,7 @@ export class AtlasRenderer {
     this.renderer.render(this.scene, this.camera)
     this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : 'idle'
     this.canvas.dataset.earthState = this.earth.ready ? 'ready' : 'fallback'
+    this.canvas.dataset.earthDetailTiles = String(this.earth.detailTiles)
     this.canvas.dataset.orbitSeconds = this.earth.elapsedSeconds.toFixed(3)
     this.canvas.dataset.frameCount = String(++this.rendered)
     this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls)
@@ -457,7 +460,7 @@ export class AtlasRenderer {
     }
     // Orbital motion is slow. Draw it at 24 Hz while idle, with full-rate input and camera transitions.
     window.clearTimeout(this.backgroundTimer)
-    if (this.earth.animating && !this.frame) this.backgroundTimer = window.setTimeout(this.invalidate, 1000 / 24)
+    if ((this.earth.animating || this.earth.detailTransitioning) && !this.frame) this.backgroundTimer = window.setTimeout(this.invalidate, 1000 / 24)
   }
 
   private updateLabels() {

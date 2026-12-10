@@ -463,3 +463,22 @@ SOFTWARE.
 
 Earth surface composite: NASA Goddard Space Flight Center / Reto Stöckli and Robert Simmon. Resized and re-encoded in WebP for the 3D view.
 https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/
+Optional 8K detail tiles crop the original 8192 × 4096 map into eight
+2048 × 2048 pixel regions without rescaling. Each WebP includes a
+four-pixel gutter sampled from the neighboring surface, with longitude
+wrapped at the antimeridian and latitude clamped at the poles.
+
+Earth night lights: NASA Earth Observatory image by Joshua Stevens,
+using Suomi NPP VIIRS data from Miguel Román, NASA Goddard Space Flight Center.
+Source: Black Marble 2016 global grayscale map, 0.1° (3600 × 1800).
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_01deg_gray.jpg
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+earth-night-lights.webp is a 2048 × 1024 lossless WebP derived from the
+2016 composite. Source code values at or below 16/255 were excluded.
+The source was decoded from sRGB, the black point was renormalized,
+and linear intensities were area-averaged and quantized to 8 bits.
+The three channels store the same linear display intensity. Geography
+uses the original equirectangular extent with north at the top and the
+antimeridian at the left and right edges.

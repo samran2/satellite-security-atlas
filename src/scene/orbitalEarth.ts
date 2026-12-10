@@ -1,10 +1,13 @@
 import {
-  Matrix4, Mesh, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
+  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three'
-import type { PerspectiveCamera, Scene } from 'three'
+import type { PerspectiveCamera, Scene, Texture } from 'three'
 import { celestialDiscShader } from './celestialDiscShader.ts'
 import { createCelestialProjection } from './celestialProjection.ts'
 import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from './circularOrbit.ts'
+import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
+import { earthDetailShader } from './earthDetailShader.ts'
+import { createEarthDetailTiles } from './earthDetailTiles.ts'
 import { orbitalEphemeris, siderealGreenwichRadians } from './orbitalEphemeris.ts'
 
 type StarlinkOverlay = ReturnType<typeof import('./starlinkOverlay.ts').createStarlinkOverlay>
@@ -36,12 +39,16 @@ void main() {
 const fragmentShader = /* glsl */ `
 varying vec2 screen;
 uniform sampler2D earthMap;
+uniform sampler2D nightLights;
+uniform bool nightLightsReady;
 uniform vec3 origin, forwardRay, rightRay, upRay, sunlight;
 uniform float aspect, halfFrustum, greenwich;
 
 const float PI = 3.141592653589793;
 
 ${celestialDiscShader}
+${earthDetailShader}
+${earthAtmosphereShader}
 
 void main() {
   vec3 ray = normalize(forwardRay + halfFrustum * (screen.x * aspect * rightRay + screen.y * upRay));
@@ -50,30 +57,27 @@ void main() {
   vec3 tangentPoint = origin + max(approach, 0.0) * ray;
   float tangentRadiusSquared = dot(tangentPoint, tangentPoint);
   float clearance = 1.0 - tangentRadiusSquared;
-  float limbDay = smoothstep(-0.2, 0.45, dot(normalize(tangentPoint), sunlight));
-  vec3 atmosphere = vec3(0.033, 0.105, 0.225) * (0.12 + 0.88 * limbDay);
+  vec3 rayDx = dFdx(ray);
+  vec3 rayDy = dFdy(ray);
+  float edge = max(fwidth(clearance) * 0.5, 0.000001);
   vec3 color;
 
-  if (approach > 0.0 && clearance >= 0.0) {
-    vec3 surface = origin + (approach - sqrt(clearance)) * ray;
-    float longitude = atan(-surface.z, surface.x) - greenwich;
-    float latitude = asin(clamp(surface.y, -1.0, 1.0));
-    vec2 uv = vec2(longitude / (2.0 * PI), latitude / PI) + 0.5;
-    vec3 albedo = texture2D(earthMap, uv).rgb;
-    float day = dot(surface, sunlight);
-    float lighting = 0.023 + max(day, 0.0) * 0.69;
-    float rim = pow(1.0 - clamp(dot(surface, -ray), 0.0, 1.0), 3.7);
-    color = mix(albedo * lighting + vec3(0.002, 0.004, 0.009), atmosphere, rim);
+  if (approach > 0.0 && clearance > edge) {
+    float distance = approach - sqrt(clearance);
+    vec3 surface = origin + distance * ray;
+    color = earthSurface(surface, ray, distance, rayDx, rayDy);
   } else {
-    // Exponential scattering falloff with an approximately 8 km density scale height.
-    float tangentHeight = max(sqrt(tangentRadiusSquared) - 1.0, 0.0);
-    float glow = approach > 0.0 ? exp(-tangentHeight * 790.0) : 0.0;
     vec3 space = drawCelestialBodies(vec3(0.0013, 0.0022, 0.0053), ray);
-    color = mix(space, atmosphere, glow);
+    color = approach > 0.0 ? atmosphericLimb(space, tangentPoint, tangentRadiusSquared, ray) : space;
+    if (approach > 0.0 && clearance > -edge) {
+      float distance = approach - sqrt(max(clearance, 0.0));
+      vec3 surface = normalize(origin + distance * ray);
+      color = mix(color, earthSurface(surface, ray, distance, rayDx, rayDy), smoothstep(-edge, edge, clearance));
+    }
   }
 
-  float lowerFade = mix(0.42, 1.0, smoothstep(-1.0, -0.55, screen.y));
-  float vignette = 1.0 - 0.10 * min(dot(screen, screen), 1.5);
+  float lowerFade = mix(0.78, 1.0, smoothstep(-1.0, -0.55, screen.y));
+  float vignette = 1.0 - 0.06 * min(dot(screen, screen), 1.5);
   gl_FragColor = vec4(color * lowerFade * vignette, 1.0);
   #include <colorspace_fragment>
 }
@@ -107,12 +111,16 @@ export function createOrbitalEarth(
   const inertialToModel = new Quaternion()
   const cameraOrientation = new Quaternion()
   const celestial = createCelestialProjection(epochMs, earthAngularRadius)
+  const detail = createEarthDetailTiles(invalidate)
   let archive: StarlinkOverlay | null = null
   let archiveFailed = false
   let mapReady = false
   const uniforms = {
     ...celestial.uniforms,
-    earthMap: { value: null },
+    ...detail.uniforms,
+    earthMap: { value: null as Texture | null },
+    nightLights: { value: null as Texture | null },
+    nightLightsReady: { value: false },
     origin: { value: new Vector3() },
     forwardRay: { value: new Vector3() },
     rightRay: { value: new Vector3() },
@@ -161,11 +169,22 @@ export function createOrbitalEarth(
     invalidate()
   }
 
-  const texture = new TextureLoader().load(`${import.meta.env.BASE_URL}media/earth-blue-marble.webp`, map => {
+  const textureLoader = new TextureLoader()
+  let nightTexture: Texture | undefined
+  const texture = textureLoader.load(`${import.meta.env.BASE_URL}media/earth-blue-marble.webp`, map => {
     if (disposed) return
     material.uniforms.earthMap.value = map
     mapReady = true
     synchronizeReadiness()
+    nightTexture = textureLoader.load(`${import.meta.env.BASE_URL}media/earth-night-lights.webp`, lights => {
+      if (disposed) return
+      uniforms.nightLights.value = lights
+      uniforms.nightLightsReady.value = true
+      invalidate()
+    }, undefined, () => { /* An unlit night side works without the optional map. */ })
+    nightTexture.colorSpace = NoColorSpace
+    nightTexture.wrapS = RepeatWrapping
+    nightTexture.anisotropy = 2
   }, undefined, () => {
     // Keep the existing static CSS image available if the map cannot be loaded.
     if (disposed) return
@@ -174,6 +193,7 @@ export function createOrbitalEarth(
   })
   texture.colorSpace = SRGBColorSpace
   texture.wrapS = RepeatWrapping
+  texture.anisotropy = 4
   document.addEventListener('visibilitychange', synchronizeClock)
 
   if (options.event === 'starlink') {
@@ -202,6 +222,8 @@ export function createOrbitalEarth(
     get elapsedSeconds() { return displayedSeconds },
     get epoch() { return new Date(epochMs) },
     get ready() { return ready },
+    get detailTiles() { return detail.count },
+    get detailTransitioning() { return detail.transitioning },
     get eventInfo() { return ready ? archive?.info ?? null : null },
     get eventFailed() { return archiveFailed },
     get bodies() { return celestial.bodies },
@@ -223,6 +245,9 @@ export function createOrbitalEarth(
       if (playing === next) return
       playing = next
       synchronizeClock()
+    },
+    setDetailEnabled(enabled: boolean) {
+      detail.setEnabled(enabled)
     },
     setElapsedSeconds(seconds: number) {
       if (!archive || !Number.isFinite(seconds)) return
@@ -261,6 +286,10 @@ export function createOrbitalEarth(
       uniforms.pixelAngle.value = 2 * vertical / viewportHeight
       uniforms.greenwich.value = (startingGreenwich + earthRotationRate * elapsed) % turn
       const horizontal = vertical * uniforms.aspect.value
+      detail.update({
+        origin: uniforms.origin.value, forward, right, up, horizontal, vertical,
+        greenwich: uniforms.greenwich.value, now,
+      })
       celestial.update(elapsed, satelliteKm, inertialToModel, forward, right, up, horizontal, vertical)
       archive?.update(elapsed, satelliteKm, forward, right, up, horizontal, vertical)
       displayedSeconds = elapsed
@@ -273,8 +302,10 @@ export function createOrbitalEarth(
       disposed = true
       document.removeEventListener('visibilitychange', synchronizeClock)
       archive?.dispose()
+      detail.dispose()
       mesh.removeFromParent()
       texture.dispose()
+      nightTexture?.dispose()
       material.dispose()
       geometry.dispose()
     },

@@ -25,6 +25,12 @@ const viewOptions = [
 
 const motionKey = 'kiertorata-taustaliike'
 
+function qualityFromUrl(): Quality {
+  const value = new URLSearchParams(location.search).get('quality')
+  if (value === 'ultra') return 'high'
+  return value === 'light' ? 'light' : 'auto'
+}
+
 interface Props {
   mission: Mission
   route: Route
@@ -48,7 +54,19 @@ interface Props {
 export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [quality, setQuality] = useState<Quality>('auto')
+  const [quality, setQualityState] = useState<Quality>(qualityFromUrl)
+  function setQuality(next: Quality) {
+    const url = new URL(location.href)
+    if (next === 'auto') url.searchParams.delete('quality')
+    else url.searchParams.set('quality', next === 'high' ? 'ultra' : 'light')
+    history.replaceState(history.state, '', url)
+    setQualityState(next)
+  }
+  useEffect(() => {
+    const restoreQuality = () => setQualityState(qualityFromUrl())
+    window.addEventListener('popstate', restoreQuality)
+    return () => window.removeEventListener('popstate', restoreQuality)
+  }, [])
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [generation, setGeneration] = useState(0)
   const [backgroundMotion, setBackgroundMotion] = useState<boolean | null>(() => {
@@ -204,7 +222,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
             <span aria-hidden="true">{t(backgroundPlaying ? 'Tauota tausta' : 'Jatka taustaa')}</span>
           </button>
           {!deviceTest && <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>}
-          {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">{t("Tarkka")}</option></select><ChevronDown size={12} /></label>}
+          {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">Ultra HQ</option></select><ChevronDown size={12} /></label>}
         </div>
       </div>
       {restoreSlider && <span className="sr-only" role="status">{t("Kameran ja suodatinten tila palautettu.")}</span>}

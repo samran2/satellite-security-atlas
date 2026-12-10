@@ -1,5 +1,8 @@
+import { readdir } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Response } from '@playwright/test'
+
+const earthDetailTile = /\/media\/earth-detail-\d+-\d+\.webp$/
 
 test('English production build serves the 3D view and deep links at the Pages path', async ({ page }) => {
   const errors: string[] = []
@@ -8,6 +11,7 @@ test('English production build serves the 3D view and deep links at the Pages pa
     if (message.type() === 'error' && /shader/i.test(message.text())) errors.push(message.text())
   })
   const earthMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
+  const nightLights = page.waitForResponse(response => response.url().endsWith('/media/earth-night-lights.webp'))
   await page.goto('./')
   const landing = new URL(page.url())
   expect(landing.pathname).toBe('/satellite-security-atlas/')
@@ -32,6 +36,11 @@ test('English production build serves the 3D view and deep links at the Pages pa
   const map = await earthMap
   expect(map.ok()).toBe(true)
   expect(map.url()).toBe(new URL('media/earth-blue-marble.webp', landing).href)
+  const lights = await nightLights
+  expect(lights.ok()).toBe(true)
+  expect(lights.url()).toBe(new URL('media/earth-night-lights.webp', landing).href)
+  expect(lights.headers()['content-type']).toMatch(/^image\/webp\b/)
+  expect(await lights.finished()).toBeNull()
   await expect(canvas).toHaveAttribute('data-orbit-seconds', /^\d/)
   await expect(sky).toHaveAttribute('data-playing', 'true')
   await stage.getByRole('button', { name: 'Pause background motion', exact: true }).click()
@@ -51,6 +60,185 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(new URL(chunk.url()).pathname).toMatch(/^\/satellite-security-atlas\/assets\//)
   await expect(stage.getByRole('button', { name: 'Select Command receiver in 3D', exact: true })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('the Pages day map and sky clock work when the night mask is missing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error' && /shader/i.test(message.text())) errors.push(message.text())
+  })
+  await page.route('**/media/earth-night-lights.webp', route => route.fulfill({ status: 404 }))
+  const missingMask = page.waitForResponse(response => response.url().endsWith('/media/earth-night-lights.webp'))
+  const dayMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
+  await page.goto('./')
+  expect((await missingMask).status()).toBe(404)
+  expect((await dayMap).ok()).toBe(true)
+
+  const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+  const canvas = stage.locator('canvas')
+  const orbitTime = () => canvas.evaluate(surface => Number(surface.getAttribute('data-orbit-seconds')))
+  const frameCount = () => canvas.evaluate(surface => Number(surface.getAttribute('data-frame-count')))
+  await expect(stage).toHaveAttribute('data-render-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect.poll(orbitTime).toBeGreaterThan(0)
+
+  const solarButton = stage.getByRole('button', { name: 'Solar system', exact: true })
+  const skyMenu = page.getByRole('region', { name: 'Solar system', exact: true })
+  const clock = skyMenu.locator('time')
+  const closeSky = skyMenu.getByRole('button', { name: 'Close solar system', exact: true })
+  await solarButton.click()
+  await expect(clock).toHaveText(/^\d{2}:\d{2}:\d{2} UTC$/)
+  await closeSky.click()
+  await stage.getByRole('button', { name: 'Pause background motion', exact: true }).click()
+  await expect(stage.locator('.sky')).toHaveAttribute('data-playing', 'false')
+  await solarButton.click()
+  await expect(clock).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
+  const paused = await orbitTime()
+  const pausedClock = await clock.getAttribute('datetime') ?? ''
+  const previousFrame = await frameCount()
+  await canvas.press('ArrowRight')
+  await expect.poll(frameCount).toBeGreaterThan(previousFrame)
+  await expect.poll(orbitTime).toBe(paused)
+  await expect(clock).toHaveAttribute('datetime', pausedClock)
+
+  await closeSky.click()
+  await stage.getByRole('button', { name: 'Play background motion', exact: true }).click()
+  await expect.poll(orbitTime).toBeGreaterThan(paused)
+  await solarButton.click()
+  await expect(clock).toHaveText(/^\d{2}:\d{2}:\d{2} UTC$/)
+  await expect(clock).not.toHaveAttribute('datetime', pausedClock)
+  expect(errors).toEqual([])
+})
+
+test('the Pages atlas shows its static Earth background if the day map is missing', async ({ page }) => {
+  await page.route('**/media/earth-blue-marble.webp', route => route.fulfill({ status: 404 }))
+  const missingMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
+  const fallbackImage = page.waitForResponse(response => response.url().endsWith('/media/orbit-dawn.jpg'))
+  await page.goto('./')
+  expect((await missingMap).status()).toBe(404)
+  const fallback = await fallbackImage
+  expect(fallback.ok()).toBe(true)
+  expect(fallback.url()).toBe(new URL('media/orbit-dawn.jpg', page.url()).href)
+
+  const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+  await expect(stage).toHaveAttribute('data-render-state', 'ready')
+  await expect(stage.locator('canvas')).toHaveAttribute('data-earth-state', 'fallback')
+  await expect(stage.locator('.sky')).toHaveCSS('background-image', /orbit-dawn\.jpg/)
+  await expect(stage.getByRole('heading', { name: 'Echo-01', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View from the ground', exact: true })).toBeVisible()
+})
+
+test('desktop Automatic loads a visible subset of the 8K Earth tiles at the Pages path', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const shipped = new Set((await readdir(new URL('../public/media/', import.meta.url)))
+    .map(file => `/satellite-security-atlas/media/${file}`)
+    .filter(path => earthDetailTile.test(path)))
+  expect(shipped.size).toBeGreaterThan(1)
+
+  const requested = new Set<string>()
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (earthDetailTile.test(path)) requested.add(path)
+  })
+  let releaseTiles!: () => void
+  const heldTiles = new Promise<void>(resolve => { releaseTiles = resolve })
+  await page.route(earthDetailTile, async route => {
+    await heldTiles
+    await route.continue()
+  })
+
+  try {
+    await page.goto('./', { waitUntil: 'domcontentloaded' })
+    const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+    const canvas = stage.locator('canvas')
+    const quality = stage.getByRole('combobox', { name: 'Rendering quality', exact: true })
+    await expect(quality).toHaveValue('auto')
+    await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+    await expect(stage.locator('.sky')).toHaveAttribute('data-playing', 'false')
+    const paused = await canvas.getAttribute('data-orbit-seconds') ?? ''
+
+    const firstTile = page.waitForResponse(response => earthDetailTile.test(response.url()))
+    releaseTiles()
+    const tile = await firstTile
+    expect(tile.ok()).toBe(true)
+    expect(tile.headers()['content-type']).toMatch(/^image\/webp\b/)
+    expect(await tile.finished()).toBeNull()
+    await expect(canvas).toHaveAttribute('data-earth-detail-tiles', /^[1-9]\d*$/)
+    await page.waitForLoadState('networkidle')
+    expect([...requested].every(path => shipped.has(path))).toBe(true)
+    expect(requested.size).toBeLessThan(shipped.size)
+
+    const box = await canvas.boundingBox()
+    if (!box) throw new Error('The atlas canvas is not visible.')
+    const x = box.x + box.width * 0.62
+    const y = box.y + box.height * 0.40
+    const frames = () => canvas.evaluate(surface => Number(surface.getAttribute('data-frame-count')))
+    const previousFrame = await frames()
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + 24, y, { steps: 4 })
+      await expect.poll(frames).toBeGreaterThan(previousFrame)
+      await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    } finally { await page.mouse.up() }
+    await expect(canvas).toHaveAttribute('data-orbit-seconds', paused)
+  } finally { releaseTiles() }
+})
+
+test.describe('Earth detail on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+
+  test('Automatic stays on 4K while a missing Ultra HQ tile leaves the Earth visible', async ({ page }) => {
+    const requested: string[] = []
+    await page.route(earthDetailTile, route => {
+      requested.push(route.request().url())
+      return route.fulfill({ status: 404 })
+    })
+    const dayMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
+    await page.goto('./')
+    const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+    const canvas = stage.locator('canvas')
+    const quality = stage.getByRole('combobox', { name: 'Rendering quality', exact: true })
+    await expect(quality).toHaveValue('auto')
+    expect((await dayMap).ok()).toBe(true)
+    await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    await page.waitForLoadState('networkidle')
+    expect(requested).toEqual([])
+
+    await expect(quality.getByRole('option', { name: /^Ultra HQ\b/ })).toHaveAttribute('value', 'high')
+    const missingTile = page.waitForResponse(response => earthDetailTile.test(response.url()))
+    await quality.selectOption('high')
+    const tile = await missingTile
+    expect(tile.status()).toBe(404)
+    expect(new URL(tile.url()).pathname).toMatch(/^\/satellite-security-atlas\/media\/earth-detail-/)
+
+    const frames = () => canvas.evaluate(surface => Number(surface.getAttribute('data-frame-count')))
+    const previousFrame = await frames()
+    await canvas.press('ArrowRight')
+    await expect.poll(frames).toBeGreaterThan(previousFrame)
+    await expect(stage).toHaveAttribute('data-render-state', 'ready')
+    await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+  })
+
+  test('the Ultra HQ link loads detail on a phone and retains the quality after reload', async ({ page }) => {
+    const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+    const quality = stage.getByRole('combobox', { name: 'Rendering quality', exact: true })
+    const canvas = stage.locator('canvas')
+    const checkUltra = async () => {
+      await expect(page).toHaveURL(url => url.searchParams.get('quality') === 'ultra')
+      await expect(quality).toHaveValue('high')
+      await expect(canvas).toHaveAttribute('data-earth-detail-tiles', /^[1-9]\d*$/)
+    }
+
+    await page.goto('?quality=ultra')
+    await checkUltra()
+    await page.reload()
+    await checkUltra()
+  })
 })
 
 test('the SOC overview deep link keeps English navigation, pins and controls on desktop and phone', async ({ browser, baseURL }) => {
@@ -77,7 +265,7 @@ test('the SOC overview deep link keeps English navigation, pins and controls on 
       await expect(stage.locator('canvas')).toHaveAttribute('aria-description', /^Use the arrow keys to orbit/)
       await expect(stage.getByRole('button', { name: 'Select SOC in 3D', exact: true })).toHaveText('SOC')
       await expect(stage.getByRole('button', { name: 'Close-up', exact: true })).toHaveAttribute('title', 'Close-up')
-      await expect(stage.getByRole('combobox', { name: 'Rendering quality', exact: true }).getByRole('option')).toHaveText(['Automatic', 'Light', 'Detailed'])
+      await expect(stage.getByRole('combobox', { name: 'Rendering quality', exact: true }).getByRole('option')).toHaveText(['Automatic', 'Light', 'Ultra HQ'])
       const inspector = page.getByRole('complementary', { name: 'Asset details', exact: true })
       await expect(inspector.getByRole('heading', { name: 'SOC', exact: true })).toBeVisible()
 

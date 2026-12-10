@@ -123,8 +123,11 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     const state = { ...route, ...next }
     if (!guidedStep(state)) state.guided = undefined
     const url = new URL(routeUrl(state, location.pathname), location.origin)
-    const requestedLanguage = new URLSearchParams(location.search).get('lang')
+    const currentQuery = new URLSearchParams(location.search)
+    const requestedLanguage = currentQuery.get('lang')
     if (requestedLanguage === 'en' || requestedLanguage === 'fi') url.searchParams.set('lang', requestedLanguage)
+    const quality = currentQuery.get('quality')
+    if (quality === 'ultra' || quality === 'light') url.searchParams.set('quality', quality)
     if (deviceTest && isDeviceTestRoute(state)) url.searchParams.set('device-test', '1')
     const destination = `${url.pathname}${url.search}`
     const currentUrl = `${location.pathname}${location.search}`
