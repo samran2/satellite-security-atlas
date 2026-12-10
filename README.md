@@ -10,6 +10,11 @@ The spacecraft is **Echo-01**. Future spacecraft in this series use Echo-02, Ech
 - **[From the ground](https://samran2.github.io/satellite-security-atlas/?view=sky&lang=en)**. A 280-second twilight pass begins at 20:10 UTC on 30 April 2025, at 58° N, 24.7° E. Echo-01 is a moving point of reflected light. The Moon, Jupiter and catalogue stars follow the sky for this observing site and time.
 - **[Starlink launch replay](https://samran2.github.io/satellite-security-atlas/?event=starlink&lang=en)**. See 16 members of Group 15-18 just above Earth's limb during a 60-second reconstruction beginning at 16:32:45 UTC on 31 October 2026. SGP4 propagates archived orbital elements. Echo-01's observing position is simulated and point brightness is approximate. [Orbital records](https://github.com/findstarlink/data/blob/0a10152e8c812b81262ddd3a15909a559a0f994b/sat-data.json) · [One member on SatelliteMap](https://satellitemap.space/sat/101240)
 
+## Orbital risks
+
+- [Investigate a suspected disruption](https://samran2.github.io/satellite-security-atlas/?tilanne=space-interference&lang=en). Inspect the antenna and compare the mission log with independent observations. A second satellite is one possible source. The example records what the observations establish and what remains uncertain.
+- [Review a debris close approach](https://samran2.github.io/satellite-security-atlas/?tilanne=debris-conjunction&lang=en). Step through a fictional warning and a tracking update to see how position uncertainty changes. Inspect the spacecraft bus, solar panels and attitude control for possible consequences of an impact. **Assess risk** records your own mission assessment.
+
 ## Try the demo
 
 Choose **Start guided demo** to follow the command link into the receiver cutaway and the H2 decision. The guide links to the SAT-04 acceptance criteria. **Exit guided demo** returns you to the exterior view.

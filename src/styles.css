@@ -190,6 +190,9 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .action-tile strong { font-size: 13px; }
 .action-tile small { color: #bfced3; font-size: 11px; }
 .tag-list, .button-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.orbital-risk-shortcuts h3 > svg { color: var(--warning); }
+.tag.risk-part { min-height: 34px; }
+.tag.risk-part[aria-pressed='true'] { color: var(--accent); background: var(--accent-quiet); border-color: #487677; }
 .tag, .reference-link { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; background: #1b2937; border: 1px solid #374759; color: #c1d1e4; padding: 4px 7px; border-radius: 5px; text-align: left; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
 .reference-link { color: var(--accent); text-decoration: none; }
 .reference-link:hover, .clickable:hover { background: #203e45; color: var(--accent); }
@@ -251,8 +254,9 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 .form-field input:not([type='checkbox']), .form-field select, .form-field textarea, .exercise-meta input { width: 100%; min-width: 0; border: 1px solid #3b4c60; border-radius: 6px; background: #0d1620; color: var(--text); padding: 7px 8px; min-height: 35px; font-size: 12px; line-height: 1.38; }
 .form-field input::placeholder { color: #97a5b7; }
 .form-field textarea { resize: vertical; }
-.form-field input[type='file'] { padding: 5px; }
-.form-field input[type='file']::file-selector-button { border: 1px solid #3a5666; border-radius: 5px; background: #203748; color: var(--text); padding: 4px 7px; margin-right: 6px; }
+.file-choice { position: relative; cursor: pointer; }
+.file-choice:has(:focus-visible) { outline: 2px solid var(--accent, #6fded2); outline-offset: 3px; }
+.file-choice:has(:disabled) { opacity: .55; cursor: default; }
 .check-field { display: flex; align-items: center; gap: 7px; min-height: 31px; font-size: 12px; color: #c4cfdd; }
 .check-field input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .workspace-content .warning-text, .warning-text { color: #f3c68a; }

@@ -1,6 +1,35 @@
-import { Group, Mesh, PlaneGeometry } from 'three'
+import { Group, Mesh, PlaneGeometry, Vector3 } from 'three'
+import type { Point } from '../domain/mission.ts'
 import { batchMeshes, box, cylinder, fastener, roundedBox, strut, turn, wire } from './geometry.ts'
 import type { SatelliteMaterials } from './materials.ts'
+
+function thermalBlanket(group: Group, material: SatelliteMaterials['foil'], size: Point, center: Point, radius: number, outward: Point) {
+  roundedBox(group, material, size, center, radius)
+  const normal = new Vector3(...outward)
+  const width = size[normal.x ? 2 : 0] - 2 * radius
+  const height = size[normal.y ? 2 : 1] - 2 * radius
+  const depth = Math.abs(normal.x) * size[0] + Math.abs(normal.y) * size[1] + Math.abs(normal.z) * size[2]
+  const geometry = new PlaneGeometry(width, height, 14, 11)
+  const positions = geometry.getAttribute('position')
+  const uv = geometry.getAttribute('uv')
+  const phase = center[0] * 5 + center[1] * 7 + center[2] * 9
+
+  // The held edges stay flat while shallow folds in the sheet catch grazing light.
+  for (let i = 0; i < positions.count; i++) {
+    const u = uv.getX(i)
+    const v = uv.getY(i)
+    const fade = Math.sin(Math.PI * u) * Math.sin(Math.PI * v)
+    const primary = Math.sin(Math.PI * (2.4 * u + 0.85 * v) + 0.33 * Math.sin(7 * v) + phase)
+    const secondary = Math.sin(Math.PI * (1.1 * u - 2.5 * v) - phase)
+    const folds = 0.003 + 0.013 * (1 - Math.abs(primary)) ** 2 + 0.006 * (1 - Math.abs(secondary)) ** 3
+    positions.setZ(i, 0.001 + fade * folds)
+  }
+  geometry.computeVertexNormals()
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(...center).addScaledVector(normal, depth / 2)
+  mesh.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), normal)
+  group.add(mesh)
+}
 
 export function hull(m: SatelliteMaterials) {
   const frame = new Group()
@@ -17,12 +46,12 @@ export function hull(m: SatelliteMaterials) {
   }
   box(frame, m.shade, [1.7, 0.04, 1.37], [0, -0.56, 0])
   box(frame, m.carbon, [1.71, 0.035, 1.35], [0, 0.02, -0.05])
-  roundedBox(skin, m.foil, [1.77, 1.39, 0.056], [0, 0, -0.719], 0.022)
-  roundedBox(skin, m.foil, [0.052, 1.37, 1.43], [-0.916, 0, 0], 0.019)
-  roundedBox(skin, m.foil, [1.78, 0.065, 1.42], [0, 0.745, 0], 0.024)
-  roundedBox(skin, m.foil, [1.76, 0.058, 1.39], [0, -0.74, 0], 0.021)
-  roundedBox(skin, m.foil, [1.78, 1.38, 0.064], [0, 0, 0.725], 0.023)
-  roundedBox(skin, m.foil, [0.056, 1.36, 1.39], [0.918, 0, -0.01], 0.021)
+  thermalBlanket(skin, m.foil, [1.77, 1.39, 0.056], [0, 0, -0.719], 0.022, [0, 0, -1])
+  thermalBlanket(skin, m.foil, [0.052, 1.37, 1.43], [-0.916, 0, 0], 0.019, [-1, 0, 0])
+  thermalBlanket(skin, m.foil, [1.78, 0.065, 1.42], [0, 0.745, 0], 0.024, [0, 1, 0])
+  thermalBlanket(skin, m.foil, [1.76, 0.058, 1.39], [0, -0.74, 0], 0.021, [0, -1, 0])
+  thermalBlanket(skin, m.foil, [1.78, 1.38, 0.064], [0, 0, 0.725], 0.023, [0, 0, 1])
+  thermalBlanket(skin, m.foil, [0.056, 1.36, 1.39], [0.918, 0, -0.01], 0.021, [1, 0, 0])
   roundedBox(skin, m.shade, [0.092, 1.28, 0.036], [-0.466, 0, 0.769], 0.008)
   roundedBox(skin, m.metal, [0.55, 0.211, 0.048], [0.421, 0.343, 0.778], 0.014)
   roundedBox(skin, m.carbon, [0.395, 0.127, 0.022], [0.421, 0.343, 0.805], 0.009)

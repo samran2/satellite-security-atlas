@@ -7,7 +7,7 @@ const baseURL = `http://127.0.0.1:${port}${mount}`
 
 export default defineConfig({
   ...shared,
-  testMatch: '**/pages.smoke.ts',
+  testMatch: ['**/pages.smoke.ts', '**/english.spec.ts', '**/english-import.spec.ts'],
   outputDir: './test-results/pages',
   use: { ...shared.use, baseURL },
   webServer: {

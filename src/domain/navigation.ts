@@ -26,6 +26,7 @@ export interface Route {
   scenarioId?: string
   controlId?: string
   exerciseId?: string
+  worklogRisk: boolean
   matrixMode: typeof matrixModes[number]
   framework: Framework
   filter: MatrixFilter
@@ -35,7 +36,7 @@ export interface Route {
 }
 
 export function defaultRoute(missionId: string): Route {
-  return { missionId, section: 'atlas', view: 'exterior', layer: 'structure', matrixMode: 'controls', framework: 'SPARTA', filter: 'all', explosion: 0.68, card: true }
+  return { missionId, section: 'atlas', view: 'exterior', layer: 'structure', worklogRisk: false, matrixMode: 'controls', framework: 'SPARTA', filter: 'all', explosion: 0.68, card: true }
 }
 
 function option<T extends string>(list: readonly T[], candidate: string | null, fallback: T): T {
@@ -74,6 +75,9 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
   }
   const controlId = readId('suojaus', mission.controls)
   const scenarioId = readId('tilanne', mission.scenarios)
+  const section = option(sections, query.get('nakymä'), base.section)
+  const assessmentView = query.get('arviointi')
+  const worklogRisk = section === 'worklog' && (assessmentView === 'risk' || (!assessmentView && Boolean(scenarioId && !controlId)))
   const incident = mission.scenarios.find(scenario => scenario.id === scenarioId || (!scenarioId && controlId && scenario.controlIds.includes(controlId)))
   const assetId = readId('kohde', mission.assets) ?? incident?.assetIds[0]
   const asset = mission.assets.find(item => item.id === assetId)
@@ -83,8 +87,8 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
   return {
     route: {
       ...base, assetId, view: option(views, query.get('kuva'), view),
-      section: option(sections, query.get('nakymä'), base.section), layer: option(layers, query.get('kerros'), controlId ? 'controls' : scenarioId ? 'threats' : base.layer),
-      scenarioId, controlId, exerciseId: readId('harjoitus', mission.exercises),
+      section, layer: option(layers, query.get('kerros'), controlId ? 'controls' : scenarioId ? 'threats' : base.layer),
+      scenarioId, controlId, worklogRisk, exerciseId: readId('harjoitus', mission.exercises),
       matrixMode: option(matrixModes, query.get('matriisi'), base.matrixMode), framework: option(frameworks, query.get('kehys'), base.framework),
       filter: option(matrixFilters, query.get('suodatin'), base.filter),
       explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
@@ -106,6 +110,10 @@ export function routeUrl(route: Route, basePath: string, privateState = false) {
   if (route.assetId) query.set('kohde', route.assetId)
   if (route.scenarioId) query.set('tilanne', route.scenarioId)
   if (route.controlId) query.set('suojaus', route.controlId)
+  if (route.section === 'worklog') {
+    if (route.worklogRisk) query.set('arviointi', 'risk')
+    else if (route.scenarioId && !route.controlId) query.set('arviointi', 'assessment')
+  }
   if (route.exerciseId) query.set('harjoitus', route.exerciseId)
   if (route.matrixMode !== baseline.matrixMode) query.set('matriisi', route.matrixMode)
   if (route.framework !== baseline.framework) query.set('kehys', route.framework)

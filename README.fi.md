@@ -2,11 +2,16 @@
 
 [Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/)
 
-Kiertorata on suomenkielinen 3D-atlas kuvitteellisen tutkakaukokartoitusmission kyberturvallisuuden arviointiin. Satelliitin ulkopinnan viitteenä on ICEYE Gen4:n valmistajakuva. Atlaksessa voi tarkastella mallin osia ja maa-asemia, tutkia uhkatilanteita matriisissa sekä harjoitella päätöksiä. Lähtöaineisto sisältää 27 suojausta, 12 uhkatilannetta ja harjoitukset H1–H4.
+Kiertorata on kaksikielinen 3D-atlas kuvitteellisen tutkakaukokartoitusmission turvallisuuden arviointiin. Satelliitin ulkopinnan viitteenä on ICEYE Gen4:n valmistajakuva. Atlaksessa voi tarkastella mallin osia ja maa-asemia, tutkia uhkatilanteita matriisissa sekä harjoitella päätöksiä. Demossa on 33 suojausta, 14 uhkatilannetta ja harjoitukset H1–H4.
 
 Demon satelliitti on **Echo-01**. Sarjan seuraavat nimet ovat Echo-02 ja Echo-03. Malli lentää 550 km:n ympyräradalla 7,59 km/s ja kiertää Maan noin 95,5 minuutissa. Maan horisontti liikkuu oletuksena. Näkymän alareunan taukopainike pysäyttää sen ja selain muistaa valinnan. Jos järjestelmä pyytää vähennettyä liikettä, tausta käynnistyy taukotilassa.
 
 **Taivaankappaleet** näyttää Auringon, Kuun ja planeettojen suunnat Echo-01:stä katsottuna näytetyllä UTC-hetkellä. Maapallon peittämät kohteet on merkitty listaan. [Maanpinnan näkymässä](https://samran2.github.io/satellite-security-atlas/?view=sky&lang=fi) Echo-01 on heijastuva valopiste 30.4.2025 hämärätaivaalla. [Starlink-uusinta](https://samran2.github.io/satellite-security-atlas/?event=starlink&lang=fi) näyttää 16 ryhmän 15-18 satelliittia 31.10.2026 kello 16.32.45 UTC alkavassa minuutin otoksessa. Rataelementit ovat arkistosta, Echo-01:n havaintopaikka on simuloitu ja pisteiden kirkkaus on arvio. [Rata-arkisto](https://github.com/findstarlink/data/blob/0a10152e8c812b81262ddd3a15909a559a0f994b/sat-data.json) · [STARLINK-38458 SatelliteMapissa](https://satellitemap.space/sat/101240)
+
+## Kiertoradan riskit
+
+- [Tutki epäiltyä yhteyshäiriötä](https://samran2.github.io/satellite-security-atlas/?tilanne=space-interference&lang=fi). Tarkastele antennia ja vertaa mission lokia riippumattoman seurannan havaintoihin. Toisen satelliitin tahallinen häirintä on yksi mahdollinen selitys.
+- [Arvioi avaruusromun lähiohitusta](https://samran2.github.io/satellite-security-atlas/?tilanne=debris-conjunction&lang=fi). Seuraa, miten uusi havainto tarkentaa romun sijaintiarviota kuvitteellisessa tapauksessa. Tarkastele osuman mahdollisia vaikutuksia rungolle, aurinkopaneeleille ja asennonhallinnalle. Voit kirjata oman arviosi vaikutuksesta missioon.
 
 ## Käynnistys
 

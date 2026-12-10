@@ -4,7 +4,7 @@ import { t } from '../i18n.ts'
 import { demoMission } from '../data/mission.ts'
 import { referenceKeys } from './mission.ts'
 import type { Mission } from './mission.ts'
-import { missionSchema } from './schema.ts'
+import { missionSchema, schemaErrorMessage } from './schema.ts'
 import type { Assessment, Evidence, Workspace } from './schema.ts'
 import { latestAssessment, migrateWorkspace, missionList, validateWorkspace } from './workspace.ts'
 import { readWorkbook, stableImportId } from './xlsx.ts'
@@ -24,7 +24,9 @@ export interface ImportPlan {
 const collections = ['assessments', 'evidence', 'risks', 'actions', 'runs'] as const
 type Collection = typeof collections[number]
 const collectionLabels: Record<Collection, string> = { assessments: 'Suojausarvio', evidence: 'Näyttö', risks: 'Riskiarvio', actions: 'Korjaustoimi', runs: 'Harjoitusmuistio' }
+const translatedFields = new Set(['function', 'status', 'kind', 'state', 'type', 'applicability', 'implementation', 'origin', 'originalStatus'])
 const localEpoch = '2026-01-01T00:00:00.000Z'
+const xlsxBaseline = 'Työkirjasta tuotu lähtötilanne.'
 
 function normalized(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalized)
@@ -34,19 +36,28 @@ function normalized(value: unknown): unknown {
 
 function equal(left: unknown, right: unknown) { return JSON.stringify(normalized(left)) === JSON.stringify(normalized(right)) }
 
-function display(value: unknown) {
+function display(value: unknown, key: string, seed: unknown) {
   if (value === undefined || value === null || value === '') return '—'
-  if (typeof value === 'string') return value
-  if (Array.isArray(value) && value.some(item => typeof item === 'object')) return `${value.length} tietuetta`
-  if (typeof value === 'boolean') return value ? 'Kyllä' : 'Ei'
+  if (typeof value === 'string') return translatedFields.has(key) || value === seed ? t(value) : value
+  if (Array.isArray(value) && value.some(item => typeof item === 'object')) {
+    return t(value.length === 1 ? '{count} tietue' : '{count} tietuetta', { count: value.length })
+  }
+  if (typeof value === 'boolean') return t(value ? 'Kyllä' : 'Ei')
   return typeof value === 'number' ? String(value) : JSON.stringify(value)
 }
 
-function fields(before: object | undefined, after: object) {
+function fields(before: object | undefined, after: object, seed?: object) {
   const left = (before ?? {}) as Record<string, unknown>
   const right = after as Record<string, unknown>
+  const baseline = (seed ?? {}) as Record<string, unknown>
   const keys = new Set([...Object.keys(left), ...Object.keys(right)])
-  return [...keys].filter(key => !equal(left[key], right[key])).map(key => ({ field: key, before: display(left[key]), after: display(right[key]) }))
+  const fieldValue = (record: Record<string, unknown>, key: string) => {
+    const seedValue = key === 'comment' && record.origin === 'XLSX' ? xlsxBaseline : baseline[key]
+    return display(record[key], key, seedValue)
+  }
+  return [...keys].filter(key => !equal(left[key], right[key])).map(key => ({
+    field: key, before: fieldValue(left, key), after: fieldValue(right, key),
+  }))
 }
 
 function upsert<T extends { id: string }>(items: T[], row: T) {
@@ -62,8 +73,8 @@ function buildPlan(base: Workspace, source: string, operations: Operation[], war
   return {
     revision: base.revision, source, changes: operations.map(op => op.change), warnings, errors,
     apply(current, resolved) {
-      if (errors.length) throw new Error('Korjaa tiedoston virheet ennen tuontia.')
-      if (base.revision !== current.revision) throw new Error('Paikallinen aineisto on muuttunut. Avaa esikatselu uudelleen.')
+      if (errors.length) throw new Error(t('Korjaa tiedoston virheet ennen tuontia.'))
+      if (base.revision !== current.revision) throw new Error(t('Paikallinen aineisto on muuttunut. Avaa esikatselu uudelleen.'))
       const selected = operations.filter(op => !op.change.conflict || resolved.has(op.change.id))
       if (!selected.length) return current
       return validateWorkspace(finish(selected.reduce((data, op) => op.apply(data), current)))
@@ -71,9 +82,9 @@ function buildPlan(base: Workspace, source: string, operations: Operation[], war
   }
 }
 
-function createOperation<T extends { id: string }>(operations: Operation[], bucket: string, label: string, previous: T | undefined, next: T, conflict: boolean, apply: (data: Workspace, next: T) => Workspace) {
+function createOperation<T extends { id: string }>(operations: Operation[], bucket: string, label: string, previous: T | undefined, next: T, conflict: boolean, apply: (data: Workspace, next: T) => Workspace, seed?: T) {
   if (equal(previous, next)) return
-  operations.push({ change: { id: `${bucket}:${next.id}`, label, conflict, fields: fields(previous, next) }, apply: data => apply(data, next) })
+  operations.push({ change: { id: `${bucket}:${next.id}`, label, conflict, fields: fields(previous, next, seed) }, apply: data => apply(data, next) })
 }
 
 function modifyMission(data: Workspace, mission: Mission, transform: (current: Mission) => Mission) {
@@ -83,31 +94,43 @@ function modifyMission(data: Workspace, mission: Mission, transform: (current: M
 
 function readEnvelope(text: string) {
   let value: unknown
-  try { value = JSON.parse(text) } catch { throw new Error('JSON-tiedostoa ei voitu jäsentää.') }
+  try { value = JSON.parse(text) } catch { throw new Error(t('JSON-tiedostoa ei voitu jäsentää.')) }
   const envelope = z.object({ format: z.enum(['kiertorata.workspace', 'kiertorata.mission']), version: z.literal(1), workspace: z.unknown().optional(), mission: z.unknown().optional() }).safeParse(value)
-  if (!envelope.success) throw new Error('JSON-siirtomuotoa tai tiedoston versiota ei tueta.')
-  if (envelope.data.format === 'kiertorata.mission') return migrateWorkspace({
-    schemaVersion: 2, revision: 0, missions: [missionSchema.parse(envelope.data.mission)], assessments: [], evidence: [], risks: [], actions: [], runs: [],
-  })
+  if (!envelope.success) throw new Error(t('JSON-siirtomuotoa tai tiedoston versiota ei tueta.'))
+  if (envelope.data.format === 'kiertorata.mission') {
+    const mission = missionSchema.safeParse(envelope.data.mission)
+    if (!mission.success) throw new Error(schemaErrorMessage(mission.error))
+    return migrateWorkspace({
+      schemaVersion: 2, revision: 0, missions: [mission.data], assessments: [], evidence: [], risks: [], actions: [], runs: [],
+    })
+  }
   return migrateWorkspace(envelope.data.workspace)
 }
 
 export function exportWorkspace(workspace: Workspace) {
+  const saved = { ...workspace, revision: 0 }
   const envelope = {
     format: 'kiertorata.workspace', version: 1, exportedAt: new Date().toISOString(),
-    workspace: { ...workspace, missions: missionList(workspace), revision: 0 },
+    workspace: { ...saved, missions: missionList(saved) },
   }
+  const encoder = new TextEncoder()
   const pretty = JSON.stringify(envelope, null, 2)
-  return new TextEncoder().encode(pretty).length <= MAX_TRANSFER_BYTES ? pretty : JSON.stringify(envelope)
+  if (encoder.encode(pretty).length <= MAX_TRANSFER_BYTES) return pretty
+  const compact = JSON.stringify(envelope)
+  if (saved.missions.some(mission => mission.id === demoMission.id) || encoder.encode(compact).length <= MAX_TRANSFER_BYTES) return compact
+  return JSON.stringify({ ...envelope, workspace: saved })
 }
 
 export function planJson(base: Workspace, text: string) {
-  if (new TextEncoder().encode(text).length > MAX_TRANSFER_BYTES) throw new Error('Tiedostokoko ylittää 6 MiB.')
+  if (new TextEncoder().encode(text).length > MAX_TRANSFER_BYTES) throw new Error(t('Tiedostokoko ylittää 6 MiB.'))
   const incoming = readEnvelope(text)
   const operations: Operation[] = []
   for (const mission of incoming.missions) {
     const old = missionList(base).find(item => item.id === mission.id)
-    createOperation(operations, 'missio', t('Missio · {name}', { name: t(mission.name) }), old, mission, Boolean(old), (workspace, row) => ({ ...workspace, missions: upsert(workspace.missions, row) }))
+    const seed = mission.id === demoMission.id ? demoMission : undefined
+    const name = mission.name === seed?.name ? t(mission.name) : mission.name
+    createOperation(operations, 'missio', t('Missio · {name}', { name }), old, mission, Boolean(old),
+      (workspace, row) => ({ ...workspace, missions: upsert(workspace.missions, row) }), seed)
   }
   for (const bucket of collections) {
     for (const item of incoming[bucket]) {
@@ -144,8 +167,9 @@ export function planWorkbook(base: Workspace, mission: Mission, bytes: Uint8Arra
     if (!previous) continue
     const original = demoMission.id === mission.id ? demoMission.controls.find(item => item.id === row.id) : undefined
     const definition = { ...row, status: previous.status, date: previous.date, evidence: previous.evidence }
-    createOperation(operations, 'suojaus', `${row.id} · ${t(row.title)}`, previous, definition, Boolean(original && !equal(previous, original)),
-      (data, item) => modifyMission(data, mission, current => ({ ...current, controls: upsert(current.controls, item) })))
+    const title = row.title === original?.title ? t(row.title) : row.title
+    createOperation(operations, 'suojaus', `${row.id} · ${title}`, previous, definition, Boolean(original && !equal(previous, original)),
+      (data, item) => modifyMission(data, mission, current => ({ ...current, controls: upsert(current.controls, item) })), original)
     if (row.status === 'Arvioimatta' && !row.evidence && !row.date) continue
     const id = stableImportId(`${mission.id}:${row.id}:${row.status}:${row.date}:${row.evidence}`)
     const proof: Evidence | undefined = row.evidence ? { id: `${id}-e`, missionId: mission.id, controlId: row.id, reference: row.evidence, result: '', passes: false, recordedAt: localEpoch } : undefined
@@ -153,7 +177,7 @@ export function planWorkbook(base: Workspace, mission: Mission, bytes: Uint8Arra
       id, missionId: mission.id, controlId: row.id, origin: 'XLSX', originalStatus: row.status, assessedOn: row.date, createdAt: localEpoch,
       applicability: 'Arvioimatta',
       implementation: row.status === 'Todennettu' ? 'Toteutettu' : row.status === 'Ei sovellu' ? 'Arvioimatta' : row.status,
-      reviewer: '', comment: 'Työkirjasta tuotu lähtötilanne.', evidenceId: proof?.id,
+      reviewer: '', comment: xlsxBaseline, evidenceId: proof?.id,
     }
     const same = base.assessments.find(item => item.id === id)
     const prior = same ?? latestAssessment(base, mission.id, row.id)
@@ -168,13 +192,13 @@ export function planWorkbook(base: Workspace, mission: Mission, bytes: Uint8Arra
     const next = { ...prior, ...row, checked: undefined, tactics: undefined, verificationUrl: undefined }
     const original = demoMission.id === mission.id ? demoMission.references.find(item => item.id === row.id) : undefined
     createOperation(operations, 'lähde', t('Lähde · {name}', { name: row.id }), prior, next, Boolean(prior && !equal(prior, original)),
-      (data, item) => modifyMission(data, mission, current => ({ ...current, references: upsert(current.references, item) })))
+      (data, item) => modifyMission(data, mission, current => ({ ...current, references: upsert(current.references, item) })), original)
   }
   for (const row of draft.exercises) {
     const prior = mission.exercises.find(item => item.id === row.id)
     const original = demoMission.id === mission.id ? demoMission.exercises.find(item => item.id === row.id) : undefined
     createOperation(operations, 'harjoitus', t('Harjoitus · {name}', { name: row.id }), prior, row, Boolean(prior && !equal(prior, original)),
-      (data, item) => modifyMission(data, mission, current => ({ ...current, exercises: upsert(current.exercises, item) })))
+      (data, item) => modifyMission(data, mission, current => ({ ...current, exercises: upsert(current.exercises, item) })), original)
   }
   for (const row of draft.actions) {
     const prior = base.actions.find(item => item.id === row.id)
@@ -185,9 +209,9 @@ export function planWorkbook(base: Workspace, mission: Mission, bytes: Uint8Arra
 }
 
 export async function planFile(base: Workspace, mission: Mission, file: File) {
-  if (file.size > MAX_TRANSFER_BYTES) throw new Error('Tiedostokoko ylittää 6 MiB.')
+  if (file.size > MAX_TRANSFER_BYTES) throw new Error(t('Tiedostokoko ylittää 6 MiB.'))
   const name = file.name.toLowerCase()
   if (name.endsWith('.json')) return planJson(base, await file.text())
   if (name.endsWith('.xlsx')) return planWorkbook(base, mission, new Uint8Array(await file.arrayBuffer()))
-  throw new Error('Valitse JSON- tai XLSX-tiedosto.')
+  throw new Error(t('Valitse JSON- tai XLSX-tiedosto.'))
 }

@@ -1,4 +1,4 @@
-Kiertorata — käyttöliittymän mukana jaettavien kolmannen osapuolen komponenttien lisenssit
+Orbit Atlas — Third-party licenses and attributions
 
 react 19.3.1
 ----------------------------------------------------------------

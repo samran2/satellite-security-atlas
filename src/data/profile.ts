@@ -85,6 +85,25 @@ export const interfaces: Interface[] = [
   { id: 'bus-power', from: 'bus', to: 'power', kind: 'Riippuvuus', purpose: 'Turvatilan yhteys ja lentoelektroniikka tarvitsevat sähköä.' },
 ]
 
+export const orbitalRiskScenarios: ThreatScenario[] = [
+  {
+    id: 'space-interference', title: 'Epäilty ulkoinen häiriö satelliittipalvelussa',
+    assetIds: ['antenna', 'ground', 'backup', 'mcc'], controlIds: ['SAT-28', 'SAT-29', 'SAT-30'],
+    precondition: 'Echo-01:n palvelu heikkenee vahvistetun yhteysikkunan aikana. Toisen satelliitin tahallinen häirintä on yksi tutkittava hypoteesi.',
+    impact: 'Komentoyhteyden saatavuus ja satelliitin tila voivat jäädä epävarmoiksi. Lennonjohto voi keskeyttää SAR-kuvantamisen turvatilan ajaksi.',
+    observation: 'Tallenna aikaleimat UTC-ajassa, viimeinen eheä telemetria sekä yhteysikkunan ja maa-aseman tila. Vertaa havaintoa riippumattoman aseman tai valvontapalvelun aineistoon. Jätä aiheuttaja ja tahallisuus avoimiksi, kunnes ne voidaan osoittaa erikseen.',
+    alternative: 'Luonnollinen radiohäiriö, ennakoitu katve, maa-aseman laitevika tai satelliitin virtahäiriö voi tuottaa vastaavia havaintoja.',
+  },
+  {
+    id: 'debris-conjunction', title: 'Avaruusromun lähiohitusvaroitus',
+    assetIds: ['bus', 'wings', 'attitude', 'mcc'], controlIds: ['SAT-31', 'SAT-32', 'SAT-33'],
+    precondition: 'Seurantapalvelu ilmoittaa avaruusromun ennustetun lähiohituksen. Törmäys on mahdollinen seuraus, jonka todennäköisyys arvioidaan tuoreista ratatiedoista ja niiden epävarmuudesta.',
+    impact: 'Sirpaleen osuma voi vaurioittaa runkoa, vähentää aurinkopaneelien tehoa tai heikentää suuntauksen hallintaa. Vaurio voi keskeyttää SAR-kuvantamisen ja synnyttää lisää romua.',
+    observation: 'Kirjaa kohdetunniste, arvioitu lähin hetki UTC-ajassa, ratatietojen alkuperä ja ikä sekä epävarmuus. Vertaa peräkkäisiä päivityksiä ja kirjaa lennonjohdon päätös, perustelu ja seuraava tarkistus.',
+    alternative: 'Tarkentunut seuranta voi siirtää ennustettua lähintä hetkeä tai muuttaa arviota ohitusetäisyydestä. Epävarmuuden muutos voi nostaa tai laskea riskiarviota.',
+  },
+]
+
 export const scenarios: ThreatScenario[] = [
   {
     id: 'command-role', title: 'Valtuus ylittää työtehtävän', assetIds: ['mcc', 'soc'], controlIds: ['SAT-01', 'SAT-02', 'SAT-03'],
@@ -146,4 +165,5 @@ export const scenarios: ThreatScenario[] = [
     precondition: 'Vara-aseman käyttöä ehdotetaan avoimien komentojen aikana.', impact: 'Jatkamiselle ei ole selvää valtuutettua tahoa.',
     observation: 'Yhdistä luovutuskuittaus, valtuutuksen ajankohta ja avoimien komentojen viimeisin tila.', alternative: 'Luovutus kirjattiin hyväksytysti, mutta kuittaus ei vielä näy.',
   },
+  ...orbitalRiskScenarios,
 ]

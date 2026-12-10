@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IDBFactory } from 'fake-indexeddb'
-import { demoMission } from '../src/data/mission.ts'
+import { demoMission, isBuiltInOrbitalRisk } from '../src/data/mission.ts'
+import { MAX_TRANSFER_BYTES, MAX_WORKSPACE_BYTES } from '../src/domain/limits.ts'
 import { parseRoute, routeUrl } from '../src/domain/navigation.ts'
 import { openRepository } from '../src/domain/repository.ts'
 import type { Assessment, Evidence, Workspace } from '../src/domain/schema.ts'
@@ -21,7 +22,7 @@ const proof: Evidence = {
 const applicable: Workspace = { ...emptyWorkspace(), assessments: [assessment], evidence: [proof] }
 
 test('only separately confirmed applicable protection counts as verified', () => {
-  assert.deepEqual(coverageOf(emptyWorkspace(), demoMission), { verified: 0, applicable: 0, excluded: 0, unknown: 27 })
+  assert.deepEqual(coverageOf(emptyWorkspace(), demoMission), { verified: 0, applicable: 0, excluded: 0, unknown: 33 })
   assert.equal(mayConfirm(assessment, { ...proof, result: '' }), false)
   assert.equal(mayConfirm(assessment, { ...proof, passes: false }), false)
   assert.equal(mayConfirm({ ...assessment, origin: 'XLSX' }, proof), false)
@@ -29,7 +30,7 @@ test('only separately confirmed applicable protection counts as verified', () =>
   assert.equal(statusOf(assessment), 'Toteutettu')
   const confirmed: Assessment = { ...assessment, confirmation: { confirmedAt: time, reviewer: 'Vahvistaja' } }
   const excluded: Assessment = { ...assessment, controlId: 'SAT-05', id: 'excluded', applicability: 'Ei sovellu', comment: 'Rajaus', evidenceId: undefined }
-  assert.deepEqual(coverageOf({ ...applicable, assessments: [confirmed, excluded] }, demoMission), { verified: 1, applicable: 1, excluded: 1, unknown: 25 })
+  assert.deepEqual(coverageOf({ ...applicable, assessments: [confirmed, excluded] }, demoMission), { verified: 1, applicable: 1, excluded: 1, unknown: 31 })
   assert.equal(riskLevel(4, 5).label, 'Korkea')
 })
 
@@ -128,4 +129,72 @@ test('renaming Echo-01 preserves earlier backups, links, and user-supplied missi
   }
   const customDemo = { ...demoMission, name: 'Käyttäjän satelliitti' }
   assert.equal(validateWorkspace({ ...emptyWorkspace(), missions: [customDemo] }).missions[0].name, customDemo.name)
+})
+
+function legacyDemoMission() {
+  const newScenarioIds = ['space-interference', 'debris-conjunction']
+  return {
+    ...demoMission,
+    scenarios: demoMission.scenarios.filter(scenario => !newScenarioIds.includes(scenario.id)),
+    controls: demoMission.controls.slice(0, 27),
+    references: demoMission.references.filter(reference => !['ITU SIRRS', 'NASA CARA'].includes(reference.id)),
+    mappings: demoMission.mappings.filter(mapping => !newScenarioIds.includes(mapping.scenarioId)),
+  }
+}
+
+test('older built-in mission copies gain orbital risks and retain existing records', () => {
+  const legacyDemo = legacyDemoMission()
+  const privateMission = { ...legacyDemo, id: 'my-private-mission', name: 'Private satellite' }
+  const legacy = { ...applicable, missions: [legacyDemo, privateMission] }
+  const base = emptyWorkspace()
+  const plan = planJson(base, JSON.stringify({ format: 'kiertorata.workspace', version: 1, workspace: legacy }))
+  const imported = plan.apply(base, new Set())
+  const [restoredDemo, restoredPrivate] = missionList(imported)
+  assert.deepEqual(restoredDemo, demoMission)
+  assert.ok(isBuiltInOrbitalRisk(restoredDemo, restoredDemo.scenarios.find(scenario => scenario.id === 'debris-conjunction')!))
+  assert.deepEqual(restoredPrivate, JSON.parse(JSON.stringify(privateMission)))
+  assert.deepEqual(imported.assessments, applicable.assessments)
+  assert.deepEqual(imported.evidence, applicable.evidence)
+  assert.equal(planJson(imported, exportWorkspace(imported)).changes.length, 0)
+
+  const existingScenario = { ...legacyDemo.scenarios[0], id: 'debris-conjunction', title: 'Private conjunction scenario' }
+  const edited = { ...legacyDemo, scenarios: [...legacyDemo.scenarios, existingScenario] }
+  const upgraded = validateWorkspace({ ...legacy, missions: [edited] }).missions[0]
+  assert.deepEqual(upgraded.scenarios.find(scenario => scenario.id === 'debris-conjunction'), existingScenario)
+  assert.equal(isBuiltInOrbitalRisk(upgraded, existingScenario), false)
+  assert.ok(upgraded.scenarios.some(scenario => scenario.id === 'space-interference'))
+  assert.ok(!upgraded.controls.some(control => control.id === 'SAT-33'))
+})
+
+test('a near-limit backup preserves explicit missions and can omit the implicit demo', () => {
+  const legacyDemo = legacyDemoMission()
+  const privateMission = { ...legacyDemo, id: 'my-private-mission', name: 'Ääriarvojen tarkistus' }
+  const encodeSize = (text: string) => new TextEncoder().encode(text).length
+  const compactSize = (data: Workspace) => encodeSize(JSON.stringify(data))
+  const blank = emptyWorkspace()
+  const record = (index: number): Evidence => ({
+    ...proof, id: 'limit-proof-' + String(index).padStart(4, '0'), result: 'ää'.repeat(2250),
+  })
+
+  for (const explicit of [false, true]) {
+    const storedDemo = explicit ? { ...legacyDemo, description: 'Käyttäjän oma kuvaus.' } : legacyDemo
+    const legacyPortable = { ...blank, missions: [storedDemo, privateMission] }
+    const recordSize = encodeSize(JSON.stringify(record(0))) + 1
+    const count = Math.floor((MAX_WORKSPACE_BYTES - compactSize(legacyPortable)) / recordSize)
+    const evidence = Array.from({ length: count }, (_, index) => record(index))
+    assert.ok(compactSize({ ...legacyPortable, evidence }) <= MAX_WORKSPACE_BYTES)
+    assert.ok(compactSize({ ...legacyPortable, missions: [demoMission, privateMission], evidence }) > MAX_TRANSFER_BYTES)
+
+    const missions = explicit ? legacyPortable.missions : [privateMission]
+    const current = validateWorkspace({ ...blank, missions, evidence })
+    const backup = exportWorkspace(current)
+    assert.ok(encodeSize(backup) <= MAX_TRANSFER_BYTES)
+    // Serialized mission definitions omit undefined properties.
+    assert.deepEqual(JSON.parse(backup).workspace.missions, JSON.parse(JSON.stringify(missions)))
+    const plan = planJson(blank, backup)
+    const restored = plan.apply(blank, new Set(plan.changes.map(change => change.id)))
+    assert.deepEqual(restored.missions, JSON.parse(JSON.stringify(current.missions)))
+    assert.deepEqual(restored.evidence, evidence)
+    assert.equal(planJson(restored, exportWorkspace(restored)).changes.length, 0)
+  }
 })

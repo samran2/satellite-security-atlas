@@ -1,7 +1,18 @@
 import raw from './v0.2.json' with { type: 'json' }
-import { assets, interfaces, scenarios } from './profile.ts'
+import { assets, interfaces, orbitalRiskScenarios, scenarios } from './profile.ts'
 import { referenceKeys } from '../domain/mission.ts'
-import type { Control, ExternalReference, Mapping, Mission } from '../domain/mission.ts'
+import type { Control, ExternalReference, Mapping, Mission, ThreatScenario } from '../domain/mission.ts'
+
+export function isBuiltInOrbitalRisk(mission: Mission, scenario: ThreatScenario): boolean {
+  if (mission.id !== demoMission.id) return false
+  const original = orbitalRiskScenarios.find(item => item.id === scenario.id)
+  if (!original) return false
+  const fields = ['title', 'precondition', 'impact', 'observation', 'alternative'] as const
+  const links = ['assetIds', 'controlIds'] as const
+  return fields.every(field => scenario[field] === original[field])
+    && links.every(field => original[field].length === scenario[field].length
+      && original[field].every(id => scenario[field].includes(id)))
+}
 
 const checked = '2026-12-09'
 const sparta = 'SPARTA'
@@ -43,6 +54,89 @@ const reviewed: Record<string, Record<string, string>> = {
   'product-integrity': { 'T1565.001': 'Sovitus rajautuu maassa tallennetun, jakelua odottavan datatuotteen eheyteen.' },
 }
 
+const interferenceArea = 'Avaruuslinkin häiriönsieto'
+const debrisArea = 'Ratalentoturvallisuus'
+const interferenceGuide = 'ITU SIRRS'
+const debrisGuide = 'NASA CARA'
+const unassessed = { status: 'Arvioimatta', evidence: null, date: null } as const
+
+const orbitalRiskControls: Control[] = [
+  {
+    ...unassessed, id: 'SAT-28', title: 'Varmennettu varayhteys', segment: interferenceArea, function: 'Ehkäise',
+    referenceRaw: interferenceGuide,
+    design: 'Varaa riippumaton varayhteys ja nimeä sen valtuutettu komentovastuullinen. Harjoittele yhteyden menetys hyväksytyllä testiaineistolla.',
+    observations: 'Yhteysvaraus, varmennettu telemetria, valtuutuksen aikaleima ja luovutuskuittaus.',
+    acceptance: 'Ensisijaisen yhteyden testikatkossa varayhteydeltä saadaan eheä tilatieto. Lokista käy ilmi, kenellä oli yksin komentovastuu siirtymän kussakin vaiheessa.',
+    role: 'Yhteyksistä vastaava',
+  },
+  {
+    ...unassessed, id: 'SAT-29', title: 'Häiriön riippumaton varmistus', segment: interferenceArea, function: 'Havaitse',
+    referenceRaw: interferenceGuide,
+    design: 'Vertaa saman UTC-ajanjakson linkkihavaintoja riippumattoman aseman tai valvontapalvelun aineistoon. Tarkista katve, avaruussää, laitetila ja huoltotiedot.',
+    observations: 'Aikaleimat, kummankin lähteen raakahavaintojen viitteet, laitetila ja kirjatut vaihtoehtoiset selitykset.',
+    acceptance: 'Arvioija voi yhdistää havainnot samaan yhteysikkunaan, toistaa lähdevertailun ja jäljittää kirjauksen siitä, mikä jäi epävarmaksi.',
+    role: 'Häiriöiden arvioija',
+  },
+  {
+    ...unassessed, id: 'SAT-30', title: 'Turvatila ja hallittu palvelun palautus', segment: interferenceArea, function: 'Rajoita ja palauta',
+    referenceRaw: interferenceGuide,
+    design: 'Käytä hyväksyttyä turvatilaa, kun tilatieto jää epävarmaksi. Säilytä sähkö- ja lämpömarginaali, keskeytä tarvittaessa kuvantaminen ja säilytä häiriön näyttö jatkoarviointiin.',
+    observations: 'Turvatilan päätösloki, varmistettu telemetria, talletettu näyttö ja lennonjohdon paluuhyväksyntä.',
+    acceptance: 'Testissä alusta pysyy mission rajoissa. Palvelun palautus kirjataan vasta varmennetun tilatiedon ja lennonjohdon hyväksynnän jälkeen.',
+    role: 'Lennonjohdon päällikkö',
+  },
+  {
+    ...unassessed, id: 'SAT-31', title: 'Ajantasainen rataseulonta', segment: debrisArea, function: 'Ehkäise',
+    referenceRaw: debrisGuide,
+    design: 'Pidä Echo-01:n ennustettu rata ja sen epävarmuus ajantasaisina seurantapalvelussa. Seulo myös hyväksyttäviksi esitetyt ratamuutokset ennen päätöstä.',
+    observations: 'Rataversio, laskenta-aika UTC-ajassa, epävarmuustiedot ja seulonnan kuittaus.',
+    acceptance: 'Seulontaraportti viittaa käytettyyn uusimpaan rataversioon ja sen epävarmuustietoihin. Päätöstä odottava ehdotus seulotaan omalla versiollaan.',
+    role: 'Ratadynamiikan asiantuntija',
+  },
+  {
+    ...unassessed, id: 'SAT-32', title: 'Lähiohituksen epävarmuusarvio', segment: debrisArea, function: 'Havaitse',
+    referenceRaw: debrisGuide,
+    design: 'Varmista ilmoituksen kohdetunniste ja lähde. Vertaa lähimmän hetken ja ohitusetäisyyden ennustetta sekä epävarmuutta uuteen päivitykseen.',
+    observations: 'Peräkkäiset lähiohitusilmoitukset, ennusteiden ajankohdat, lähteet ja arvioinnin avoimet kohdat.',
+    acceptance: 'Arvio erottaa lähiohitusvaroituksen törmäystodennäköisyyden arviosta. Jos lähtötiedot eivät riitä todennäköisyydelle, kirjataan arvioimisen este ja seuraava päivitysaika.',
+    role: 'Ratadynamiikan asiantuntija',
+  },
+  {
+    ...unassessed, id: 'SAT-33', title: 'Lentoturvallisuuspäätös ja seuranta', segment: debrisArea, function: 'Rajoita ja palauta',
+    referenceRaw: debrisGuide,
+    design: 'Lennonjohto valitsee seurannan tai hyväksytyn riskin pienennystoimen viimeisimmän arvion ja aluksen suorituskyvyn mukaan. Jos osumaa epäillään, tarkista alustan tila, aurinkopaneelien teho ja suuntauksen poikkeamat riippumattomista havainnoista ennen syypäätelmää. Päivitä rata.',
+    observations: 'Päätösloki, käytetty rataversio, perustelut, hyväksyjä, seuraava tarkistus ja lähiohituksen jälkeen varmennettu telemetria.',
+    acceptance: 'Päätös perusteluineen on jäljitettävissä. Mahdolliselle ratamuutokselle löytyy seulonnan tulos ja hyväksyntä. Lähiohituksen jälkeinen aluksen tila on varmennettu ennen normaalipalveluun paluuta.',
+    role: 'Lennonjohdon päällikkö',
+  },
+]
+
+const orbitalRiskReferences: ExternalReference[] = [
+  {
+    id: interferenceGuide, publisher: 'International Telecommunication Union', kind: 'Ohje',
+    title: 'Satellite Interference Reporting and Resolution System',
+    scope: 'Riippumattomat havainnot, häiriöilmoitus ja toimijoiden välinen tiedonvaihto.',
+    url: 'https://www.itu.int/en/ITU-R/space/SIRRS/Pages/default.aspx', checked: '2026-12-11',
+  },
+  {
+    id: debrisGuide, publisher: 'NASA', kind: 'Ohje',
+    title: 'Spacecraft Conjunction Assessment and Collision Avoidance Best Practices Handbook',
+    scope: 'Rataseulonta, lähiohituksen epävarmuus, riskiarvio ja lentoturvallisuuspäätös.',
+    url: 'https://www.nasa.gov/cara/', checked: '2026-12-11',
+  },
+]
+
+const orbitalRiskMappings: Mapping[] = [
+  {
+    scenarioId: 'space-interference', referenceId: interferenceGuide, state: 'Tarkistettu', checked: '2026-12-11',
+    rationale: 'ITU:n ohje tukee häiriöhavaintojen ilmoittamista ja tiedonvaihtoa. Varayhteys ja turvatila ovat mission omia suojauksia.',
+  },
+  {
+    scenarioId: 'debris-conjunction', referenceId: debrisGuide, state: 'Tarkistettu', checked: '2026-12-11',
+    rationale: 'NASA:n ohje tukee rataseulontaa, epävarmuuden arviointia ja perusteltua lentoturvallisuuspäätöstä.',
+  },
+]
+
 const mappings: Mapping[] = scenarios.flatMap(scenario => {
   const keys = new Set(raw.controls.filter(control => scenario.controlIds.includes(control.id)).flatMap(control => referenceKeys(control.referenceRaw)))
   return [...keys].map(referenceId => {
@@ -69,8 +163,8 @@ export const demoMission: Mission = {
   assets,
   interfaces,
   scenarios,
-  controls: raw.controls as Control[],
-  references: raw.references.map(reference => ({ ...reference, ...metadata[reference.id] })),
-  mappings,
+  controls: [...raw.controls as Control[], ...orbitalRiskControls],
+  references: [...raw.references.map(reference => ({ ...reference, ...metadata[reference.id] })), ...orbitalRiskReferences],
+  mappings: [...mappings, ...orbitalRiskMappings],
   exercises: raw.exercises,
 }

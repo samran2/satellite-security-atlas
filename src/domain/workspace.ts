@@ -1,8 +1,10 @@
+import { t } from '../i18n.ts'
 import { demoMission } from '../data/mission.ts'
+import { orbitalRiskScenarios } from '../data/profile.ts'
 import { MAX_WORKSPACE_BYTES } from './limits.ts'
 import type { Mission, Status } from './mission.ts'
 import type { Assessment, Evidence, Workspace } from './schema.ts'
-import { workspaceSchema } from './schema.ts'
+import { missionSchema, schemaErrorMessage, workspaceSchema } from './schema.ts'
 
 export function emptyWorkspace(): Workspace {
   return { schemaVersion: 2, revision: 0, missions: [], assessments: [], evidence: [], risks: [], actions: [], runs: [] }
@@ -60,28 +62,52 @@ export function localDate(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+function addBuiltInOrbitalRisks(mission: Mission): Mission {
+  if (mission.id !== demoMission.id) return mission
+  let updated = mission
+  for (const scenario of orbitalRiskScenarios) {
+    if (updated.scenarios.some(item => item.id === scenario.id)) continue
+    const controls = demoMission.controls.filter(control => scenario.controlIds.includes(control.id))
+    const mappings = demoMission.mappings.filter(mapping => mapping.scenarioId === scenario.id)
+    const references = demoMission.references.filter(reference => mappings.some(mapping => mapping.referenceId === reference.id))
+    const candidate = missionSchema.safeParse({
+      ...updated,
+      scenarios: [...updated.scenarios, scenario],
+      controls: [...updated.controls, ...controls],
+      references: [...updated.references, ...references],
+      mappings: [...updated.mappings, ...mappings],
+    })
+    // A customized built-in mission may already use an incoming ID or matrix cell.
+    if (candidate.success) updated = candidate.data
+  }
+  return updated
+}
+
+function fitsPortableBackup(data: Workspace) {
+  // The importer can resolve the built-in mission when a tight backup leaves it implicit.
+  return new TextEncoder().encode(JSON.stringify(data)).length <= MAX_WORKSPACE_BYTES
+}
+
 export function validateWorkspace(value: unknown): Workspace {
   const parsed = workspaceSchema.safeParse(value)
-  if (!parsed.success) {
-    const first = parsed.error.issues[0]
-    const field = first?.path.join('.')
-    throw new Error(field ? `${field} — ${first.message}` : first?.message ?? 'Aineisto ei vastaa skeemaa.')
-  }
+  if (!parsed.success) throw new Error(schemaErrorMessage(parsed.error))
   const data = { ...parsed.data, missions: parsed.data.missions.map(mission => {
     if (mission.id === demoMission.id && (mission.name === 'Kiertorata-01' || mission.name === 'Orbit-01')) {
       return { ...mission, name: demoMission.name }
     }
     return mission
   }) }
-  const portable = { ...data, missions: missionList(data) }
-  if (new TextEncoder().encode(JSON.stringify(portable)).length > MAX_WORKSPACE_BYTES) {
-    throw new Error('Työtilan varmuuskopion kokoraja ylittyy. Pienennä tuotavaa aineistoa.')
+  const missions = data.missions.map(addBuiltInOrbitalRisks)
+  if (missions.some((mission, index) => mission !== data.missions[index])) {
+    const upgraded = { ...data, missions }
+    if (fitsPortableBackup(upgraded)) return upgraded
   }
+  if (!fitsPortableBackup(data)) throw new Error(t('Työtilan varmuuskopion kokoraja ylittyy. Pienennä tuotavaa aineistoa.'))
   return data
 }
 
 export function migrateWorkspace(value: unknown): Workspace {
-  if (typeof value !== 'object' || value === null) throw new Error('Tallennettu aineisto ei vastaa tuettua skeemaa.')
+  if (typeof value !== 'object' || value === null) throw new Error(t('Tallennettu aineisto ei vastaa tuettua skeemaa.'))
   const stored = value as Record<string, unknown>
   if (stored.schemaVersion === 1) return validateWorkspace({ ...stored, schemaVersion: 2, runs: [], revision: 0 })
   return validateWorkspace(stored)

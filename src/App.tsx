@@ -72,7 +72,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
   const latestMissions = useRef(missions)
   latestMissions.current = missions
   const [navigation, setNavigation] = useState(() => parseRoute(new URL(window.location.href), [demoMission]))
-  const [logTab, setLogTab] = useState<LogTab>('assessment')
+  const [controlLogTab, setControlLogTab] = useState<Exclude<LogTab, 'risk'>>('assessment')
   const [restore, setRestore] = useState<{ id: number; pose?: CameraPose }>({ id: 0 })
   const engine = useRef<AtlasRenderer | null>(null)
   const stage = useRef<HTMLElement>(null)
@@ -144,6 +144,15 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     setNavigation({ route: state, missing: [] })
   }
 
+  function chooseLogTab(tab: LogTab) {
+    if (tab === 'risk') {
+      navigate({ worklogRisk: true })
+      return
+    }
+    setControlLogTab(tab)
+    if (route.worklogRisk) navigate({ worklogRisk: false })
+  }
+
   function chooseExercise(id?: string) {
     const requested: Record<string, string> = { H1: 'ground', H2: 'receiver', H3: 'clock', H4: 'payload' }
     const exerciseAsset = id && mission.assets.find(item => item.id === requested[id])?.id
@@ -211,6 +220,11 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
       const assetId = route.assetId && scenario.assetIds.includes(route.assetId) ? route.assetId : scenario.assetIds[0]
       navigate({ section: 'atlas', assetId, scenarioId: id, controlId: undefined, view: preferredView(mission, assetId), layer: 'threats', card: true })
     },
+    inspectScenarioAsset: id => {
+      const scenario = mission.scenarios.find(item => item.id === route.scenarioId)
+      if (!scenario?.assetIds.includes(id)) return
+      navigate({ section: 'atlas', assetId: id, view: 'close', layer: 'threats', controlId: undefined, card: true })
+    },
     selectControl: id => {
       const linked = controlAssets(mission, id)
       const assetId = linked.find(item => item.id === route.assetId)?.id ?? mission.scenarios.find(item => item.controlIds.includes(id))?.assetIds[0]
@@ -224,8 +238,8 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
       const assetId = id ?? linked.find(item => item.id === route.assetId)?.id ?? mission.scenarios.find(item => controlId && item.controlIds.includes(controlId))?.assetIds[0] ?? route.assetId
       navigate({ section: 'atlas', assetId, controlId, scenarioId: undefined, view: preferredView(mission, assetId), layer: controlId ? 'controls' : 'structure', card: true })
     },
-    assess: id => { setLogTab('assessment'); navigate({ section: 'worklog', controlId: id }) },
-    risk: id => { setLogTab('risk'); navigate({ section: 'worklog', scenarioId: id }) },
+    assess: id => { setControlLogTab('assessment'); navigate({ section: 'worklog', controlId: id, worklogRisk: false }) },
+    risk: id => navigate({ section: 'worklog', scenarioId: id, controlId: undefined, worklogRisk: true }),
     riskSummary: id => <RiskSummary workspace={workspace} missionId={mission.id} scenarioId={id} />,
     exercise: chooseExercise,
   }
@@ -258,7 +272,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
         timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
       {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
-      {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={logTab} chooseTab={setLogTab}
+      {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={route.worklogRisk ? 'risk' : controlLogTab} chooseTab={chooseLogTab}
         controlId={route.controlId} scenarioId={route.scenarioId} chooseControl={actions.selectControl} chooseScenario={id => {
           const assetId = mission.scenarios.find(item => item.id === id)?.assetIds[0]
           navigate({ assetId, scenarioId: id, view: preferredView(mission, assetId) })

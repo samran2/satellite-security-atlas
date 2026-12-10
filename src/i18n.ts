@@ -19,7 +19,7 @@ export const language = displayLanguage()
 const english: Record<string, string> = { ...content, ...messages }
 
 export function t(text: string, values?: Record<string, string | number>) {
-  const phrase = language === 'en' ? english[text] ?? text : text
+  const phrase = language === 'en' && Object.hasOwn(english, text) ? english[text] : text
   return values ? phrase.replace(/\{(\w+)\}/g, (original, key: string) => String(values[key] ?? original)) : phrase
 }
 

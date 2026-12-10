@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Asset, Mission } from '../domain/mission.ts'
 import { interfaceAssets } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, View } from '../domain/navigation.ts'
+import { t } from '../i18n.ts'
 import { lightSatellite } from './lighting.ts'
 import { createOrbitalEarth } from './orbitalEarth.ts'
 import { createSatellite } from './satellite.ts'
@@ -74,7 +75,7 @@ export class AtlasRenderer {
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private mission: Mission, state: SceneState, private events: SceneEvents, starlinkReplay = false) {
     this.state = state
     const context = canvas.getContext('webgl2', { alpha: true, antialias: state.quality !== 'light', powerPreference: 'high-performance' })
-    if (!context) throw new Error('WebGL2 ei ole käytettävissä.')
+    if (!context) throw new Error(t('WebGL2 ei ole käytettävissä.'))
     this.renderer = new WebGLRenderer({ canvas, context, alpha: true })
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.toneMapping = ACESFilmicToneMapping

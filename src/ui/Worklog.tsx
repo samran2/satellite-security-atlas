@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts'
+import { isBuiltInOrbitalRisk } from '../data/mission.ts'
 import { cloneElement, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { CheckCircle2, ClipboardList, Flag, Plus, Shield, X } from 'lucide-react'
@@ -12,6 +13,22 @@ import { StatusPill } from './primitives.tsx'
 export type LogTab = 'assessment' | 'risk' | 'actions'
 
 function value(form: FormData, key: string) { return String(form.get(key) ?? '').trim() }
+
+const workbookBaseline = 'Työkirjasta tuotu lähtötilanne.'
+
+function isWorkbookBaseline(assessment: Assessment | undefined) {
+  return assessment?.origin === 'XLSX' && assessment.comment === workbookBaseline
+}
+
+function assessmentComment(assessment: Assessment | undefined) {
+  return isWorkbookBaseline(assessment) ? t(workbookBaseline) : assessment?.comment
+}
+
+function assessmentCommentInput(assessment: Assessment | undefined) {
+  return isWorkbookBaseline(assessment)
+    ? { placeholder: t(workbookBaseline) }
+    : { defaultValue: assessment?.comment }
+}
 
 function useSave() {
   const [message, setMessage] = useState<{ ok: boolean; text: string }>()
@@ -60,7 +77,7 @@ export function AssessmentDetails({ workspace, missionId, controlId }: { workspa
     {assessment?.confirmation ? <p className="success-text"><CheckCircle2 size={14} />{t("Todennettu")} {assessment.confirmation.confirmedAt.slice(0, 10)} · {assessment.confirmation.reviewer}</p>
       : proof && <p className="muted">{t("Näyttö odottaa erillistä vahvistusta.")}</p>}
     {assessment?.origin === 'XLSX' && <p className="muted">{t("Tuotu XLSX-arvio · alkuperäinen tila")} {t(assessment.originalStatus ?? 'Arvioimatta')}{assessment.assessedOn ? ` · ${assessment.assessedOn}` : ''}</p>}
-    {assessment?.comment && <p>{assessment.comment}</p>}
+    {assessment?.comment && <p>{assessmentComment(assessment)}</p>}
   </div>
 }
 
@@ -132,14 +149,14 @@ function AssessForm({ mission, control, workspace, update, retest, newAction }: 
         <Field label={t("Arvioijan nimi")}><input name="reviewer" required maxLength={420} defaultValue={retest?.reviewer ?? assessment?.reviewer} /></Field>
         <Field label={t("Arviointipäivä")}><input type="date" name="date" required defaultValue={retest?.date ?? localDate()} /></Field>
       </div>
-      <Field label={t("Perustelu tai havaittu puute")}><textarea name="comment" rows={2} maxLength={4500} defaultValue={assessment?.comment} /></Field>
+      <Field label={t("Perustelu tai havaittu puute")}><textarea name="comment" rows={2} maxLength={4500} {...assessmentCommentInput(assessment)} /></Field>
       <Field label={t("Näyttöviite")}><input name="reference" maxLength={420} defaultValue={retest?.reference ?? proof?.reference} placeholder={t("Esimerkiksi testiraportin tunniste")} /></Field>
       <Field label={t("Testitulos")}><textarea name="result" rows={2} maxLength={4500} defaultValue={retest?.result ?? proof?.result} /></Field>
       <label className="check-field"><input name="passes" type="checkbox" defaultChecked={retest?.passes ?? proof?.passes ?? false} />{t("Testitulos täyttää hyväksymisehdon")}</label>
       <div className="button-row"><button className="button primary" type="submit" disabled={record.busy}>{t("Tallenna arviointi")}</button><button className="button" type="button" onClick={newAction}><Plus size={15} />{t("Korjaustoimi")}</button></div>
       <Message value={record.message} />
     </form>
-    {history.length > 0 && <section className="content-block"><h3>{t("Arviointihistoria")}</h3>{history.map(item => <details className="saved-item" key={item.id}><summary>{item.assessedOn ?? item.createdAt.slice(0, 10)} · {t(statusOf(item))} · {t(item.origin)}</summary><p>{item.reviewer} {item.comment}</p>{item.originalStatus && <p>{t("Tuotu tila")} {t(item.originalStatus)}</p>}{assessmentEvidence(workspace, item) && <p>{t("Näyttöviite")} {assessmentEvidence(workspace, item)?.reference}</p>}</details>)}</section>}
+    {history.length > 0 && <section className="content-block"><h3>{t("Arviointihistoria")}</h3>{history.map(item => <details className="saved-item" key={item.id}><summary>{item.assessedOn ?? item.createdAt.slice(0, 10)} · {t(statusOf(item))} · {t(item.origin)}</summary><p>{item.reviewer} {assessmentComment(item)}</p>{item.originalStatus && <p>{t("Tuotu tila")} {t(item.originalStatus)}</p>}{assessmentEvidence(workspace, item) && <p>{t("Näyttöviite")} {assessmentEvidence(workspace, item)?.reference}</p>}</details>)}</section>}
   </>
 }
 
@@ -159,7 +176,11 @@ function RiskForm({ mission, workspace, update, scenario }: { mission: Mission; 
   return <>
     <div className="work-card"><h3>{t(scenario.title)}</h3><p>{t(scenario.impact)}</p><RiskSummary workspace={workspace} missionId={mission.id} scenarioId={scenario.id} /></div>
     <form className="work-card form-stack" onSubmit={submit}><h3>{t("Kirjaa riskiarvio")}</h3><Field label={t("Arvioinnin tyyppi")}><select name="type">{riskTypes.map(item => <option key={item} value={item}>{t(item)}</option>)}</select></Field>
-      <div className="form-grid"><Field label={t("Todennäköisyys")}><select name="likelihood">{probabilityScale.map((item, i) => <option key={item} value={i + 1}>{i + 1} · {t(item)}</option>)}</select></Field><Field label={t("Vaikutus")}><select name="impact">{impactScale.map((item, i) => <option key={item} value={i + 1}>{i + 1} · {t(item)}</option>)}</select></Field></div>
+      {scenario.id === 'debris-conjunction' && isBuiltInOrbitalRisk(mission, scenario) && <p>{t('Pisteytä vaikutus missioon ja sen todennäköisyys asteikolla 1–5. Varsinainen törmäystodennäköisyys arvioidaan ratatiedoista ja niiden epävarmuudesta.')}</p>}
+      <div className="form-grid">
+        <Field label={t("Todennäköisyys")}><select name="likelihood" defaultValue="" required><option value="" disabled>{t('Valitse arvio')}</option>{probabilityScale.map((item, i) => <option key={item} value={i + 1}>{i + 1} · {t(item)}</option>)}</select></Field>
+        <Field label={t("Vaikutus")}><select name="impact" defaultValue="" required><option value="" disabled>{t('Valitse arvio')}</option>{impactScale.map((item, i) => <option key={item} value={i + 1}>{i + 1} · {t(item)}</option>)}</select></Field>
+      </div>
       <Field label={t("Riskin perustelu")}><textarea required name="reason" rows={3} maxLength={4500} /></Field><div className="form-grid"><Field label={t("Riskin arvioija")}><input required name="reviewer" maxLength={420} /></Field><Field label={t("Arviointipäivä")}><input required name="date" type="date" defaultValue={localDate()} /></Field></div>
       <details className="saved-item"><summary>{t("Riskipisteet ja luokkarajat")}</summary><p>{t("Todennäköisyys × vaikutus. 1–4 vähäinen, 5–9 kohtalainen, 10–16 merkittävä ja 17–25 korkea.")}</p></details>
       <button className="button primary" type="submit" disabled={save.busy}>{t("Tallenna riskiarvio")}</button><Message value={save.message} />
@@ -186,7 +207,7 @@ function ActionItem({ action, update, useRetest }: { action: RemediationAction; 
     void save.run(() => update(old => ({ ...old, actions: old.actions.map(item => item.id === action.id ? { ...item, status } : item) })), 'Korjaustoimen tila päivitetty.')
   }
   return <details className="saved-item action-item"><summary><span className="mono">{action.controlId}</span> · {action.owner} · {t(action.status)}</summary>
-    <p><strong>{t("Alkuperäinen havainto")}</strong> {t(action.observation || 'Kirjaamaton')}</p><p><strong>{t("Korjaustoimi")}</strong> {action.action}</p>
+    <p><strong>{t("Alkuperäinen havainto")}</strong> {action.observation || t('Kirjaamaton')}</p><p><strong>{t("Korjaustoimi")}</strong> {action.action}</p>
     <p><strong>{t("Määräpäivä")}</strong> {t(action.due ?? 'Ei määräpäivää')} · {t(action.origin)}</p>
     <form className="button-row action-state" onSubmit={setStatus}><Field label={t("Korjaustila")}><select name="status" defaultValue={action.status}>{actionStatuses.map(item => <option key={item} value={item}>{t(item)}</option>)}</select></Field><button className="button" type="submit" disabled={save.busy}>{t("Päivitä tila")}</button></form>
     {action.tests.map(item => <section className="retest-item" key={item.id}><h4>{t("Uusintatesti")} {item.date}</h4><p>{item.result}</p><p>{item.reference} · {item.reviewer} · {t(item.passes ? 'Hyväksymisehto täyttyy' : 'Avoin tulos')}</p><button className="text-button" type="button" onClick={() => useRetest(item)}>{t("Avaa arviointi uusintatestistä")}</button></section>)}
@@ -218,7 +239,7 @@ function ActionsForm({ mission, control, workspace, update, useRetest }: {
 
   return <>
     <form className="work-card form-stack" onSubmit={submit}><h3>{t("Uusi korjaustoimi ·")} {control.id}</h3>
-      <Field label={t("Alkuperäinen havainto")}><textarea name="observation" required rows={2} maxLength={4500} defaultValue={assessment?.comment} /></Field>
+      <Field label={t("Alkuperäinen havainto")}><textarea name="observation" required rows={2} maxLength={4500} {...assessmentCommentInput(assessment)} /></Field>
       <Field label={t("Korjaustoimi")}><textarea name="action" required rows={2} maxLength={4500} /></Field>
       <div className="form-grid"><Field label={t("Korjauksen omistaja")}><input name="owner" required maxLength={420} /></Field><Field label={t("Määräpäivä")}><input name="due" type="date" /></Field></div>
       <button type="submit" className="button primary" disabled={save.busy}>{t("Tallenna korjaustoimi")}</button><Message value={save.message} />

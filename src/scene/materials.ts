@@ -95,7 +95,7 @@ export function satelliteMaterials(onTextureReady: () => void) {
   })
   const radarMap = radarTexture()
   const radar = new MeshStandardMaterial({ map: radarMap, roughness: 0.5, metalness: 0.51 })
-  const foil = make(0xa38858, 0.49, 0.59)
+  const foil = make(0xa38858, 0.36, 0.68)
   const machined = machinedSurface()
   const metal = make(0xa6a7a5, 0.39, 0.75)
   metal.roughnessMap = machined
@@ -104,10 +104,10 @@ export function satelliteMaterials(onTextureReady: () => void) {
   let disposed = false
   const blanket = new TextureLoader().load(foilUrl, texture => {
     if (disposed) return
-    foil.color.set(0xe4dabd)
+    foil.color.set(0xdcdcc6)
     foil.map = texture
     foil.bumpMap = texture
-    foil.bumpScale = 0.017
+    foil.bumpScale = 0.009
     foil.needsUpdate = true
     onTextureReady()
   })

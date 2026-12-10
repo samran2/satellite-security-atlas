@@ -1,6 +1,13 @@
 import { z } from 'zod'
+import { t } from '../i18n.ts'
 import { demoMission } from '../data/mission.ts'
 import { functions, statuses } from './mission.ts'
+
+export function schemaErrorMessage(error: z.ZodError) {
+  const issue = error.issues[0]
+  if (!issue) return t('Aineisto ei vastaa skeemaa.')
+  return issue.path.length ? `${issue.path.join('.')} — ${issue.message}` : issue.message
+}
 
 export const identifier = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,87}$/)
 export const label = z.string().trim().min(1).max(420)
@@ -8,7 +15,7 @@ export const note = z.string().max(4500)
 export const date = z.iso.date()
 export const moment = z.iso.datetime()
 const nullableNote = note.nullable()
-const point = z.tuple([z.number(), z.number(), z.number()]).refine(values => values.every(value => Math.abs(value) <= 23), 'Ankkurin koordinaattiraja ylittyy.')
+const point = z.tuple([z.number(), z.number(), z.number()]).refine(values => values.every(value => Math.abs(value) <= 23), t('Ankkurin koordinaattiraja ylittyy.'))
 const anchor = z.strictObject({
   node: identifier, position: point, offset: point, explosion: point, pickSize: point.refine(size => size.every(dimension => dimension >= 0.06 && dimension <= 9)), interior: z.boolean().optional(),
 })
@@ -41,20 +48,20 @@ export const missionSchema = z.strictObject({
 }).superRefine((mission, ctx) => {
   const tell = (message: string) => ctx.addIssue({ code: 'custom', message })
   const collections = [mission.assets, mission.interfaces, mission.scenarios, mission.controls, mission.references, mission.exercises]
-  if (collections.some(records => new Set(records.map(record => record.id)).size !== records.length)) tell(`${mission.id} sisältää kahdentuneen tunnisteen.`)
-  if (new Set(mission.assets.map(asset => asset.anchor.node)).size !== mission.assets.length) tell(`${mission.id} sisältää kahdentuneen 3D-ankkurin.`)
+  if (collections.some(records => new Set(records.map(record => record.id)).size !== records.length)) tell(t('{id} sisältää kahdentuneen tunnisteen.', { id: mission.id }))
+  if (new Set(mission.assets.map(asset => asset.anchor.node)).size !== mission.assets.length) tell(t('{id} sisältää kahdentuneen 3D-ankkurin.', { id: mission.id }))
   const matrix = mission.controls.map(control => `${control.segment}\u0000${control.function}`)
-  if (new Set(matrix).size !== matrix.length) tell(`${mission.id} sisältää kahdentuneen matriisisolun.`)
+  if (new Set(matrix).size !== matrix.length) tell(t('{id} sisältää kahdentuneen matriisisolun.', { id: mission.id }))
   const assets = new Set(mission.assets.map(asset => asset.id))
   const controls = new Set(mission.controls.map(control => control.id))
-  if (mission.interfaces.some(link => !assets.has(link.from) || !assets.has(link.to))) tell(`${mission.id} sisältää rajapinnan, jolta puuttuu kohde.`)
-  if (mission.scenarios.some(scenario => scenario.assetIds.some(id => !assets.has(id)) || scenario.controlIds.some(id => !controls.has(id)))) tell(`${mission.id} sisältää rikkoutuneen uhkatilanteen viitteen.`)
+  if (mission.interfaces.some(link => !assets.has(link.from) || !assets.has(link.to))) tell(t('{id} sisältää rajapinnan, jolta puuttuu kohde.', { id: mission.id }))
+  if (mission.scenarios.some(scenario => scenario.assetIds.some(id => !assets.has(id)) || scenario.controlIds.some(id => !controls.has(id)))) tell(t('{id} sisältää rikkoutuneen uhkatilanteen viitteen.', { id: mission.id }))
   const linked = new Set(mission.scenarios.flatMap(scenario => scenario.controlIds))
-  if (mission.controls.some(control => !linked.has(control.id))) tell(`${mission.id} sisältää suojauksen ilman paikallista uhkatilannetta ja kohdetta.`)
+  if (mission.controls.some(control => !linked.has(control.id))) tell(t('{id} sisältää suojauksen ilman paikallista uhkatilannetta ja kohdetta.', { id: mission.id }))
   const scenarioIds = new Set(mission.scenarios.map(scenario => scenario.id))
   const sourceIds = new Set(mission.references.map(reference => reference.id))
-  if (mission.mappings.some(mapping => !scenarioIds.has(mapping.scenarioId) || (mapping.state === 'Tarkistettu' && (!sourceIds.has(mapping.referenceId) || !mapping.checked)))) tell(`${mission.id} sisältää rikkoutuneen lähdesovituksen.`)
-  if (mission.exercises.some(exercise => exercise.controls.some(control => !controls.has(control)))) tell(`${mission.id} sisältää harjoituksen, jonka suojausta ei löydy.`)
+  if (mission.mappings.some(mapping => !scenarioIds.has(mapping.scenarioId) || (mapping.state === 'Tarkistettu' && (!sourceIds.has(mapping.referenceId) || !mapping.checked)))) tell(t('{id} sisältää rikkoutuneen lähdesovituksen.', { id: mission.id }))
+  if (mission.exercises.some(exercise => exercise.controls.some(control => !controls.has(control)))) tell(t('{id} sisältää harjoituksen, jonka suojausta ei löydy.', { id: mission.id }))
 })
 
 export const applicabilityOptions = ['Arvioimatta', 'Soveltuu', 'Ei sovellu'] as const
@@ -92,7 +99,7 @@ const exerciseRun = z.strictObject({
   if (!run.observationIds) return true
   const observations = new Set(run.events.filter(event => event.phase !== 'Päätöspiste').map(event => event.id))
   return new Set(run.observationIds).size === run.observationIds.length && run.observationIds.every(id => observations.has(id))
-}, { path: ['observationIds'], message: 'Raportin havaintovalinta ei vastaa harjoitusajon tapahtumia.' })
+}, { path: ['observationIds'], message: t('Raportin havaintovalinta ei vastaa harjoitusajon tapahtumia.') })
 
 export const workspaceSchema = z.strictObject({
   schemaVersion: z.literal(2), revision: z.number().int().min(0), missions: z.array(missionSchema).max(30),
@@ -101,26 +108,26 @@ export const workspaceSchema = z.strictObject({
 }).superRefine((data, ctx) => {
   const collections = [data.missions, data.assessments, data.evidence, data.risks, data.actions, data.runs]
   const tell = (message: string) => ctx.addIssue({ code: 'custom', message })
-  if (collections.some(list => new Set(list.map(item => item.id)).size !== list.length)) tell('Paikallisessa aineistossa on kahdentuneita tunnisteita.')
+  if (collections.some(list => new Set(list.map(item => item.id)).size !== list.length)) tell(t('Paikallisessa aineistossa on kahdentuneita tunnisteita.'))
   const missions = new Map([demoMission, ...data.missions].map(mission => [mission.id, mission]))
   const hasControl = (missionId: string, id: string) => missions.get(missionId)?.controls.some(control => control.id === id)
   const evidenceById = new Map(data.evidence.map(item => [item.id, item]))
   const assessmentsById = new Map(data.assessments.map(item => [item.id, item]))
   for (const item of data.assessments) {
-    if (!hasControl(item.missionId, item.controlId)) tell(`Arvioinnin ${item.id} suojausviite puuttuu.`)
-    if (item.applicability === 'Ei sovellu' && !item.comment.trim()) tell(`Arvioinnin ${item.id} soveltuvuusrajauksen perustelu puuttuu.`)
+    if (!hasControl(item.missionId, item.controlId)) tell(t('Arvioinnin {id} suojausviite puuttuu.', { id: item.id }))
+    if (item.applicability === 'Ei sovellu' && !item.comment.trim()) tell(t('Arvioinnin {id} soveltuvuusrajauksen perustelu puuttuu.', { id: item.id }))
     const proof = item.evidenceId ? evidenceById.get(item.evidenceId) : undefined
-    if (item.evidenceId && (!proof || proof.missionId !== item.missionId || proof.controlId !== item.controlId)) tell(`Arvioinnin ${item.id} näyttöviite puuttuu.`)
-    if (item.confirmation && (item.origin !== 'Paikallinen' || !item.assessedOn || item.applicability !== 'Soveltuu' || item.implementation !== 'Toteutettu' || !proof?.passes || !proof.result.trim())) tell(`Arvioinnin ${item.id} todentamisehdot eivät täyty.`)
+    if (item.evidenceId && (!proof || proof.missionId !== item.missionId || proof.controlId !== item.controlId)) tell(t('Arvioinnin {id} näyttöviite puuttuu.', { id: item.id }))
+    if (item.confirmation && (item.origin !== 'Paikallinen' || !item.assessedOn || item.applicability !== 'Soveltuu' || item.implementation !== 'Toteutettu' || !proof?.passes || !proof.result.trim())) tell(t('Arvioinnin {id} todentamisehdot eivät täyty.', { id: item.id }))
   }
-  for (const proof of data.evidence) if (!hasControl(proof.missionId, proof.controlId)) tell(`Näytön ${proof.id} suojaus puuttuu.`)
+  for (const proof of data.evidence) if (!hasControl(proof.missionId, proof.controlId)) tell(t('Näytön {id} suojaus puuttuu.', { id: proof.id }))
   for (const action of data.actions) {
-    if (!hasControl(action.missionId, action.controlId)) tell(`Korjaustoimen ${action.id} suojaus puuttuu.`)
+    if (!hasControl(action.missionId, action.controlId)) tell(t('Korjaustoimen {id} suojaus puuttuu.', { id: action.id }))
     const original = action.assessmentId ? assessmentsById.get(action.assessmentId) : undefined
-    if (action.assessmentId && (original?.missionId !== action.missionId || original.controlId !== action.controlId)) tell(`Korjaustoimen ${action.id} alkuperäinen arviointi puuttuu.`)
+    if (action.assessmentId && (original?.missionId !== action.missionId || original.controlId !== action.controlId)) tell(t('Korjaustoimen {id} alkuperäinen arviointi puuttuu.', { id: action.id }))
   }
-  for (const item of data.risks) if (!missions.get(item.missionId)?.scenarios.some(scenario => scenario.id === item.scenarioId)) tell(`Riskin ${item.id} uhkatilanne puuttuu.`)
-  for (const item of data.runs) if (!missions.get(item.missionId)?.exercises.some(exercise => exercise.id === item.exerciseId)) tell(`Muistion ${item.id} harjoitus puuttuu.`)
+  for (const item of data.risks) if (!missions.get(item.missionId)?.scenarios.some(scenario => scenario.id === item.scenarioId)) tell(t('Riskin {id} uhkatilanne puuttuu.', { id: item.id }))
+  for (const item of data.runs) if (!missions.get(item.missionId)?.exercises.some(exercise => exercise.id === item.exerciseId)) tell(t('Muistion {id} harjoitus puuttuu.', { id: item.id }))
 })
 
 export type Workspace = z.infer<typeof workspaceSchema>

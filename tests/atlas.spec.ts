@@ -177,5 +177,5 @@ test('HTML tree supports arrows and Enter in a browser without WebGL', async ({ 
   await expect(page.getByRole('button', { name: 'Aurinkopaneelit', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Aurinkopaneelit' })).toBeVisible()
-  await expect(page.getByText('Kattavuusaukko.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Avaruusromun lähiohitusvaroitus/ })).toBeVisible()
 })

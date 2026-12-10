@@ -53,6 +53,47 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(errors).toEqual([])
 })
 
+test('the SOC overview deep link keeps English navigation, pins and controls on desktop and phone', async ({ browser, baseURL }) => {
+  for (const mobile of [false, true]) {
+    const context = await browser.newContext({
+      baseURL,
+      locale: 'fi-FI',
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: 'reduce',
+    })
+    try {
+      const page = await context.newPage()
+      await page.goto('?kuva=overview&kohde=soc&harjoitus=H2')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true })
+      await expect(nav.getByRole('button')).toHaveText(['Atlas', 'Matrix', 'Exercises', 'Assessments', 'Data'])
+      await expect(page.getByRole('combobox', { name: 'Search assets, threats, and controls', exact: true })).toHaveAttribute('placeholder', 'Search the atlas…')
+      await expect(page.getByRole('combobox', { name: 'Select mission', exact: true }).getByRole('option')).toHaveText('Echo-01')
+
+      const stage = page.getByRole('region', { name: 'Mission 3D view', exact: true })
+      await expect(stage).toHaveAttribute('data-render-state', 'ready')
+      await expect(stage.locator('canvas')).toHaveAttribute('aria-description', /^Use the arrow keys to orbit/)
+      await expect(stage.getByRole('button', { name: 'Select SOC in 3D', exact: true })).toHaveText('SOC')
+      await expect(stage.getByRole('button', { name: 'Close-up', exact: true })).toHaveAttribute('title', 'Close-up')
+      await expect(stage.getByRole('combobox', { name: 'Rendering quality', exact: true }).getByRole('option')).toHaveText(['Automatic', 'Light', 'Detailed'])
+      const inspector = page.getByRole('complementary', { name: 'Asset details', exact: true })
+      await expect(inspector.getByRole('heading', { name: 'SOC', exact: true })).toBeVisible()
+
+      if (mobile) {
+        await inspector.getByRole('button', { name: 'Expand card', exact: true }).tap()
+        await expect(inspector.getByRole('button', { name: 'Collapse card', exact: true })).toHaveAttribute('aria-expanded', 'true')
+      } else {
+        await nav.getByRole('button', { name: 'Exercises', exact: true }).click()
+        await expect(page.getByRole('heading', { name: 'Incomplete key rotation', exact: true })).toBeVisible()
+        await page.getByRole('slider', { name: 'Exercise event', exact: true }).press('End')
+        await expect(page.getByRole('heading', { name: 'What evidence do you need before resuming command operations?', exact: true })).toBeVisible()
+      }
+    } finally { await context.close() }
+  }
+})
+
 test('the device test loads its controls at the Pages path', async ({ page }) => {
   await page.goto('?device-test=1')
   const stage = page.getByRole('region', { name: 'Mission 3D view' })
@@ -175,4 +216,25 @@ test('Starlink archive is opt-in and returns to a current sky', async ({ page })
   await expect(page).toHaveURL(url => url.pathname === '/satellite-security-atlas/' && !url.searchParams.has('event'))
   await checkCurrentSky()
   expect(archiveRequests).toEqual([])
+})
+
+test('an orbital risk deep link opens the evidence and a linked control at the Pages path', async ({ page }) => {
+  await page.goto('?tilanne=debris-conjunction')
+  expect(new URL(page.url()).pathname).toBe('/satellite-security-atlas/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('heading', { name: 'Space debris conjunction alert', exact: true })).toBeVisible()
+  const timeline = page.getByRole('region', { name: 'Evidence timeline', exact: true })
+  const evidence = timeline.getByRole('group', { name: 'Evidence stages', exact: true })
+  const update = evidence.getByRole('button', { name: 'Tracking update', exact: true })
+  await update.click()
+  await expect(update).toHaveAttribute('aria-pressed', 'true')
+  await expect(timeline.getByRole('heading', { name: 'Position estimate refined', exact: true })).toBeVisible()
+  const suspectedImpact = timeline.getByText('If an impact is suspected', { exact: true })
+  await expect(suspectedImpact).toHaveCount(0)
+  await evidence.getByRole('button', { name: 'Safety review', exact: true }).click()
+  await suspectedImpact.click()
+  await expect(timeline.getByText(/a solar panel’s power output changes/)).toBeVisible()
+  await expect(timeline.getByText(/An impact may remain unconfirmed\./)).toBeVisible()
+  await page.getByRole('button', { name: /^SAT-32\b/ }).click()
+  await expect(page.getByRole('heading', { name: 'Conjunction uncertainty assessment', exact: true })).toBeVisible()
 })
