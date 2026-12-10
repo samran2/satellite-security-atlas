@@ -31,6 +31,7 @@ test('H2 exports the selected evidence in English after a reload', async ({ page
 
   const report = await downloadReport(page, 'H2', 'Download exercise report')
   expect(report).toContain('# Exercise report · H2 · Incomplete key rotation')
+  expect(report).toContain('**Mission** Echo-01')
   expect(report).toContain('## Decision\n\nPause the affected command stream and verify recovery evidence')
   expect(report).toContain('## Decision rationale')
   expect(report).toContain('Compare the receiver status with the continuity log.')
@@ -59,6 +60,7 @@ test('H4 exports the product provenance evidence in Finnish', async ({ page }) =
 
   const report = await downloadReport(page, 'H4', 'Lataa harjoitusraportti')
   expect(report).toContain('# Harjoitusmuistio · H4 · Virheellinen datatuote')
+  expect(report).toContain('**Missio** Echo-01')
   expect(report).toContain('## Päätös\n\nPysäytä jakelu ja jäljitä sekä korvaa jaettu versio')
   expect(report).toContain('Valitsin vastaanottajat ja korvaavan tuotteen todisteiksi.')
   expect(report).toContain('### Jakelurekisteri')
@@ -78,7 +80,8 @@ test('earlier workspaces still export one report at a time', async ({ page }) =>
       decision: decisions.find(item => item.accepted)!.label, reason: `Aiempi harjoitus ${id}.`, events,
     }
   })
-  const backup = { format: 'kiertorata.workspace', version: 1, workspace: { ...emptyWorkspace(), runs } }
+  const legacyDemo = { ...demoMission, name: 'Orbit-01' }
+  const backup = { format: 'kiertorata.workspace', version: 1, workspace: { ...emptyWorkspace(), missions: [legacyDemo], runs } }
   await page.goto('/?nakym%C3%A4=data&lang=fi')
   await page.getByLabel('Valitse XLSX- tai JSON-tiedosto').setInputFiles({
     name: 'aiempi-varmuuskopio.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
@@ -90,6 +93,7 @@ test('earlier workspaces still export one report at a time', async ({ page }) =>
 
   const report = await downloadReport(page, 'H2', 'Lataa harjoitusraportti')
   expect(report).toContain('Aiempi harjoitus H2.')
+  expect(report).toContain('**Missio** Echo-01')
   expect(report).toContain('Tallennetussa muistiossa ei ole havaintovalintaa.')
   expect(report).toContain('## Tuloksen tarkistus')
   expect(report).toContain('SAT-04, SAT-19, SAT-20, SAT-21')

@@ -21,6 +21,8 @@ import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.
 import type { LogTab } from './ui/Worklog.tsx'
 
 const DeviceTestPanel = lazy(() => import('./ui/DeviceTestPanel.tsx'))
+const SkyPass = lazy(() => import('./ui/SkyPass.tsx'))
+const StarlinkReplayPanel = lazy(() => import('./ui/StarlinkReplayPanel.tsx'))
 
 function isDeviceTestRoute(route: Route) {
   return route.missionId === demoMission.id && route.section === 'atlas' && route.view === 'exterior'
@@ -34,6 +36,37 @@ function preferredView(mission: Mission, assetId: string | undefined) {
 }
 
 export default function App() {
+  const isSkyView = () => new URLSearchParams(location.search).get('view') === 'sky'
+  const [sky, setSky] = useState(isSkyView)
+  const returnToLink = useRef(false)
+  useEffect(() => {
+    const sync = () => setSky(isSkyView())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+  useEffect(() => {
+    if (sky) returnToLink.current = true
+    else if (returnToLink.current) {
+      document.getElementById('ground-view-link')?.focus({ preventScroll: true })
+      returnToLink.current = false
+    }
+  }, [sky])
+  if (sky) return <Suspense fallback={<main aria-busy="true" />}><SkyPass satelliteName={t(demoMission.name)} onClose={() => {
+    if (history.state?.fromOrbitAtlas) history.back()
+    else {
+      const url = new URL(location.href)
+      url.searchParams.delete('view')
+      history.replaceState(null, '', url)
+      setSky(false)
+    }
+  }} /></Suspense>
+  return <Atlas openSky={url => {
+    history.pushState({ fromOrbitAtlas: true }, '', url)
+    setSky(true)
+  }} />
+}
+
+function Atlas({ openSky }: { openSky: (url: string) => void }) {
   const { workspace, ready, failure, update } = useWorkspace()
   const missions = useMemo(() => missionList(workspace), [workspace])
   const latestMissions = useRef(missions)
@@ -50,6 +83,7 @@ export default function App() {
   const depth = useRef(0)
   const { route } = navigation
   const deviceTest = isDeviceTestRoute(route) && new URLSearchParams(location.search).get('device-test') === '1'
+  const replay = !deviceTest && isDeviceTestRoute(route) && new URLSearchParams(location.search).get('event') === 'starlink'
   const mission = missions.find(item => item.id === route.missionId) ?? demoMission
   const exercise = route.section === 'exercises' ? mission.exercises.find(item => item.id === route.exerciseId) : undefined
   const player = useExercise(mission, exercise)
@@ -212,7 +246,7 @@ export default function App() {
     {navigation.missing.length > 0 && <div className="banner" role="status"><CircleAlert size={18} /><span>{t("Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.")}</span><button type="button" className="icon-button" aria-label={t("Sulje ilmoitus")} onClick={() => navigate({}, true)}><X size={16} /></button></div>}
     {failure && <div className="banner" role="alert"><CircleAlert size={18} /><span>{t("Paikallinen tallennus ·")} {t(failure)}</span></div>}
     <main id="workspace" className={`workbench workspace-${route.section} ${route.card ? 'has-card' : ''}`} tabIndex={-1}>
-      <Viewport key={mission.id} mission={mission} route={route} stageRef={stage} deviceTest={deviceTest} onSelect={(id, from) => {
+      <Viewport key={`${mission.id}-${replay}`} mission={mission} route={route} stageRef={stage} deviceTest={deviceTest} replay={replay} openSky={startGuide && !deviceTest && !replay ? openSky : undefined} onSelect={(id, from) => {
         if (!deviceTest || from) actions.selectAsset(id, from)
       }} onView={view => {
         const assetId = view === 'close' && !route.assetId ? mission.assets.find(asset => asset.kind === 'Satelliitin osa')?.id : route.assetId
@@ -220,7 +254,7 @@ export default function App() {
       }}
         onLayer={layer => navigate({ layer, section: route.section === 'exercises' ? 'exercises' : 'atlas', card: true, scenarioId: undefined, controlId: undefined })} onExplosion={explosion => navigate({ explosion }, true)}
         onReturn={() => { navigate({ view: 'exterior', assetId: undefined, scenarioId: undefined, controlId: undefined }); setRestore(last => ({ id: last.id + 1 })) }}
-        onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={deviceTest ? undefined : startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
+        onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={deviceTest || replay ? undefined : startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
         timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
       {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
@@ -232,6 +266,7 @@ export default function App() {
       {route.section === 'data' && <DataPanel key={mission.id} mission={mission} workspace={workspace} ready={ready} update={update} close={closePanel} />}
       {deviceTest
         ? <Suspense fallback={<aside className="side-panel" aria-busy="true" />}><DeviceTestPanel stage={stage} resetCamera={() => setRestore(last => ({ id: last.id + 1 }))} /></Suspense>
+        : replay ? <Suspense fallback={<aside className="side-panel" aria-busy="true" />}><StarlinkReplayPanel engine={engine} /></Suspense>
         : route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} guide={guide} />}
     </main>
   </div>

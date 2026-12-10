@@ -61,7 +61,7 @@ const mappings: Mapping[] = scenarios.flatMap(scenario => {
 
 export const demoMission: Mission = {
   id: 'kiertorata-01',
-  name: 'Kiertorata-01',
+  name: 'Echo-01',
   description: 'Kuvitteellinen tutkakaukokartoitusmissio. Ulkopinta perustuu ICEYE Gen4:n julkisiin kuviin. Sisäosat ja harjoitukset ovat kuvitteellisia.',
   orbit: 'Matala Maan kiertorata',
   payload: 'SAR-kaukokartoitus',

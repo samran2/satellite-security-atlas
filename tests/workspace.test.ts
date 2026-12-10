@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IDBFactory } from 'fake-indexeddb'
 import { demoMission } from '../src/data/mission.ts'
+import { parseRoute, routeUrl } from '../src/domain/navigation.ts'
 import { openRepository } from '../src/domain/repository.ts'
 import type { Assessment, Evidence, Workspace } from '../src/domain/schema.ts'
 import { exportWorkspace, planJson } from '../src/domain/transfer.ts'
-import { coverageOf, emptyWorkspace, latestAssessment, mayConfirm, riskLevel, statusOf } from '../src/domain/workspace.ts'
+import { coverageOf, emptyWorkspace, latestAssessment, mayConfirm, missionList, riskLevel, statusOf, validateWorkspace } from '../src/domain/workspace.ts'
 
 const date = '2026-12-09'
 const time = `${date}T10:00:00.000Z`
@@ -95,4 +96,36 @@ test('JSON round-trip is idempotent and an unselected conflict preserves local c
   assert.equal(conflict.apply(local, new Set()), local)
   const selected = new Set(conflict.changes.map(change => change.id))
   assert.deepEqual(conflict.apply(local, selected).assessments, applicable.assessments)
+})
+
+test('renaming Echo-01 preserves earlier backups, links, and user-supplied mission names', () => {
+  const privateMission = { ...demoMission, id: 'my-private-mission', name: 'Kiertorata-01' }
+  const description = 'Käyttäjän oma kuvaus.'
+  for (const name of ['Kiertorata-01', 'Orbit-01']) {
+    const stored = { ...applicable, missions: [{ ...demoMission, name, description }, privateMission] }
+    const restored = validateWorkspace(stored)
+    assert.deepEqual(restored.missions.map(mission => mission.name), ['Echo-01', privateMission.name])
+    assert.deepEqual(restored.assessments, applicable.assessments)
+    assert.equal(restored.missions[0].description, description)
+
+    const backup = JSON.stringify({ format: 'kiertorata.workspace', version: 1, workspace: stored })
+    const base = emptyWorkspace()
+    const plan = planJson(base, backup)
+    const imported = plan.apply(base, new Set(plan.changes.map(change => change.id)))
+    assert.deepEqual(JSON.parse(exportWorkspace(imported)).workspace.missions, JSON.parse(JSON.stringify(restored.missions)))
+    assert.deepEqual(imported.assessments, applicable.assessments)
+
+    const page = '/satellite-security-atlas/'
+    const oldLink = new URL(`https://example.test${page}?missio=kiertorata-01&kuva=cutaway&kohde=receiver&suojaus=SAT-04`)
+    const { route, missing } = parseRoute(oldLink, missionList(imported))
+    assert.deepEqual(missing, [])
+    assert.equal(route.missionId, 'kiertorata-01')
+    assert.equal(route.assetId, 'receiver')
+    assert.equal(route.controlId, 'SAT-04')
+    assert.equal(route.view, 'cutaway')
+    assert.equal(routeUrl({ ...route, missionId: privateMission.id }, page), page)
+    assert(routeUrl({ ...route, missionId: privateMission.id }, page, true).includes('missio=my-private-mission'))
+  }
+  const customDemo = { ...demoMission, name: 'Käyttäjän satelliitti' }
+  assert.equal(validateWorkspace({ ...emptyWorkspace(), missions: [customDemo] }).missions[0].name, customDemo.name)
 })

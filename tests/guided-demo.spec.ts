@@ -20,7 +20,7 @@ test('guided demo follows the 3D parts, H2 decision, and SAT-04 with keyboard an
   await expect(page.getByRole('heading', { name: 'Incomplete key rotation', exact: true })).toBeVisible()
   await guide.getByRole('button', { name: 'Go to decision point' }).press('Enter')
   await expect(page.getByRole('heading', { name: 'What evidence do you need before resuming command operations?' })).toBeFocused()
-  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await expect(sky).toHaveAttribute('data-playing', 'false')
 
   await guide.getByRole('button', { name: 'Show SAT-04 acceptance criteria' }).press('Enter')
   await expect(page.getByRole('heading', { name: 'Acceptance criteria', exact: true })).toBeVisible()
@@ -50,7 +50,7 @@ test('Finnish guided demo exits to free orbit from every step on a phone with re
     const receiver = guide.getByRole('button', { name: 'Avaa vastaanottimen leikkaus' })
     const exercise = guide.getByRole('button', { name: 'Aloita H2-harjoitus' })
 
-    await expect(page.locator('.sky')).toHaveCSS('animation-play-state', 'paused')
+    await expect(page.locator('.sky')).toHaveAttribute('data-playing', 'false')
     await start.tap()
     await exit.tap()
     await expect(start).toBeFocused()
@@ -64,7 +64,7 @@ test('Finnish guided demo exits to free orbit from every step on a phone with re
     await exit.tap()
     await expect(start).toBeFocused()
     await expect(guide).toHaveCount(0)
-    await expect(page.locator('.sky')).toHaveCSS('animation-play-state', 'paused')
+    await expect(page.locator('.sky')).toHaveAttribute('data-playing', 'false')
   } finally { await context.close() }
 })
 

@@ -4,7 +4,11 @@
 
 Orbit Atlas is a browser-based 3D security atlas for a fictional radar Earth observation mission. The exterior models the long SAR array, five solar panel sections, and slender boom shown in public images of ICEYE Gen4. The avionics, interior and exercises are illustrative. [ICEYE Gen4 reference](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
-The 3D view pairs an orbital dawn backdrop with cool Earth reflections and oblique sunlight that brings out the panel joints and enclosure details. The background moves by default. Use **Pause background** below the 3D view to hold it still. The app remembers your choice on this browser and starts paused when the system requests reduced motion.
+The spacecraft is **Echo-01**. Future spacecraft in this series use Echo-02, Echo-03 and so on. The model flies a fictional 550 km circular orbit at 7.59 km/s, completing a revolution in 95.50 minutes. The clock advances at real-time speed. **Pause background** freezes the simulation. The browser remembers the setting and initially respects reduced motion.
+
+- **[From Echo-01](https://samran2.github.io/satellite-security-atlas/)**. Open **Solar system** to find the Sun, Moon and planets at the displayed UTC time. Select a body to look in its direction from the spacecraft. The list identifies objects hidden behind Earth. Sunlight, the illuminated lunar limb and the visible portion of Earth follow the geometry. The Earth's surface uses a historical NASA Blue Marble composite. [NASA image credits](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)
+- **[From the ground](https://samran2.github.io/satellite-security-atlas/?view=sky&lang=en)**. A 280-second twilight pass begins at 20:10 UTC on 30 April 2025, at 58° N, 24.7° E. Echo-01 is a moving point of reflected light. The Moon, Jupiter and catalogue stars follow the sky for this observing site and time.
+- **[Starlink launch replay](https://samran2.github.io/satellite-security-atlas/?event=starlink&lang=en)**. See 16 members of Group 15-18 just above Earth's limb during a 60-second reconstruction beginning at 16:32:45 UTC on 31 October 2026. SGP4 propagates archived orbital elements. Echo-01's observing position is simulated and point brightness is approximate. [Orbital records](https://github.com/findstarlink/data/blob/0a10152e8c812b81262ddd3a15909a559a0f994b/sat-data.json) · [One member on SatelliteMap](https://satellitemap.space/sat/101240)
 
 ## Try the demo
 

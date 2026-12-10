@@ -58,22 +58,18 @@ function radarTexture() {
     const shades = ['#596268', '#566067', '#505a62', '#546069', '#4b565f', '#535e65']
     for (let row = 0; row < 8; row++) {
       for (let column = 0; column < 16; column++) {
-        const x = 10 + column * 47
-        const y = 10 + row * 57.5
+        const x = column * 48
+        const y = row * 60
         ctx.fillStyle = shades[(row * 7 + column * 3 + row * column) % shades.length]
-        ctx.fillRect(x, y, 46, 56.5)
-        ctx.fillStyle = '#d1dce81b'
-        ctx.fillRect(x, y, 46, 1)
+        ctx.fillRect(x, y, 47.5, 59.5)
         ctx.fillStyle = '#1219226b'
-        for (let line = 4; line < 55; line += 6) {
-          for (let point = 3; point < 45; point += 6) {
+        for (let line = 4; line < 59; line += 6) {
+          for (let point = 3; point < 47; point += 6) {
             ctx.fillRect(x + point, y + line, 1.5, 1.5)
           }
         }
       }
     }
-    ctx.strokeStyle = '#929b9b'
-    ctx.strokeRect(4.5, 4.5, 759, 471)
   })
 }
 

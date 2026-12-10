@@ -145,7 +145,6 @@
   "Harjoittele vastuunvaihtoa varapalveluun sekä päällekkäisen komentovallan estoa.": "Exercise transferring responsibility to a backup service and preventing overlapping command authority.",
   "Luovutuskuittaus, uuden aseman valtuutus ja avoimien komentojen tila.": "Handover acknowledgment, authorization for the new station, and status of outstanding commands.",
   "Simulaatiossa vain yksi asema on kerrallaan valtuutettu komentamaan. Vastuu ja avoimet komennot täsmäytetään.": "Only one station is authorized to command at any given time in the simulation. Responsibility and the open queue are reconciled.",
-  "Kiertorata-01": "Orbit-01",
   "Kuvitteellinen kaukokartoitusmissio, jossa optinen satelliitti kuvaa maapallon pintaa ja toimittaa varmennettuja havaintoja maasegmentille.": "A fictional Earth observation mission. An optical satellite captures imagery of Earth’s surface and delivers verified products to the ground segment.",
   "Matala Maan kiertorata": "Low Earth orbit",
   "Optinen kaukokartoitus": "Optical Earth observation",

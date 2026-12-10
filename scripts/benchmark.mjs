@@ -34,8 +34,10 @@ async function measure(browser, config) {
     const page = await context.newPage()
     await page.goto('/')
     await page.locator('.stage[data-render-state="ready"]').waitFor()
+    const missionName = await page.locator('.stage h1').innerText()
     await page.getByRole('combobox', { name: 'Renderöinnin laatu' }).selectOption(quality)
     await page.getByRole('button', { name: 'Sulje opaste' }).click()
+    await page.locator('.stage canvas[data-earth-state="ready"]').waitFor()
     const details = await page.evaluate(async () => {
       await document.fonts.ready
       const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
@@ -101,7 +103,7 @@ async function measure(browser, config) {
     const frameMedian = quantile(measurements.frames, 0.5)
     const medianFps = frameMedian ? round(1000 / frameMedian) : null
     return {
-      label, width, height, dpr, quality, durationMs, measuredView: 'Kiertorata-01 · Ulkopinta', targetFps: mobile ? 30 : 45,
+      label, width, height, dpr, quality, durationMs, measuredView: `${missionName} · Ulkopinta`, targetFps: mobile ? 30 : 45,
       medianFps, frameP95Ms: round(quantile(measurements.frames, 0.95)), dragP95Ms: round(quantile(measurements.input, 0.95)),
       renderedFramesObserved: measurements.frames.length,
       callsP95: quantile(measurements.calls, 0.95), trianglesP95: quantile(measurements.triangles, 0.95), ...details,

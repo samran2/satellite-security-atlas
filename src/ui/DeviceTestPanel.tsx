@@ -16,6 +16,7 @@ function captureLoad() {
   const renderer = local.find(entry => /\/assets\/renderer-[^/]+\.js$/.test(entry.name))
   const readyAssets = renderer && local.some(entry => /\/assets\/thermal-blanket-/.test(entry.name))
     && local.some(entry => /\/media\/orbit-dawn\.jpg$/.test(entry.name))
+    && local.some(entry => /\/media\/earth-blue-marble\.webp$/.test(entry.name))
   return {
     transferredBytes: transferred || null,
     entriesWithoutTransferSize: local.filter(entry => !entry.transferSize).length,

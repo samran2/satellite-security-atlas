@@ -67,11 +67,17 @@ export function validateWorkspace(value: unknown): Workspace {
     const field = first?.path.join('.')
     throw new Error(field ? `${field} — ${first.message}` : first?.message ?? 'Aineisto ei vastaa skeemaa.')
   }
-  const portable = { ...parsed.data, missions: missionList(parsed.data) }
+  const data = { ...parsed.data, missions: parsed.data.missions.map(mission => {
+    if (mission.id === demoMission.id && (mission.name === 'Kiertorata-01' || mission.name === 'Orbit-01')) {
+      return { ...mission, name: demoMission.name }
+    }
+    return mission
+  }) }
+  const portable = { ...data, missions: missionList(data) }
   if (new TextEncoder().encode(JSON.stringify(portable)).length > MAX_WORKSPACE_BYTES) {
     throw new Error('Työtilan varmuuskopion kokoraja ylittyy. Pienennä tuotavaa aineistoa.')
   }
-  return parsed.data
+  return data
 }
 
 export function migrateWorkspace(value: unknown): Workspace {

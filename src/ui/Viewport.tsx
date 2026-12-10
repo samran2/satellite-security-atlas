@@ -1,10 +1,12 @@
-import { t } from '../i18n.ts'
+import { language, t } from '../i18n.ts'
+import { ORBIT_ALTITUDE_KM, ORBIT_SPEED_KM_PER_S } from '../scene/circularOrbit.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Box, ChevronDown, CircleHelp, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
 import type { Mission } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, Route, View } from '../domain/navigation.ts'
 import type { AtlasRenderer } from '../scene/renderer.ts'
+import OrbitalSkyMenu from './OrbitalSkyMenu.tsx'
 
 const layerOptions = [
   { id: 'structure', label: 'Rakenne', icon: Box },
@@ -28,6 +30,8 @@ interface Props {
   route: Route
   stageRef: RefObject<HTMLElement | null>
   deviceTest: boolean
+  replay: boolean
+  openSky?: (url: string) => void
   onSelect: (id: string, from?: HTMLElement) => void
   onView: (view: View) => void
   onLayer: (layer: Layer) => void
@@ -41,7 +45,7 @@ interface Props {
   timeline?: ReactNode
 }
 
-export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
+export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [quality, setQuality] = useState<Quality>('auto')
@@ -62,8 +66,8 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
   })
   const scenario = mission.scenarios.find(item => item.id === route.scenarioId)
   const related = scenario?.assetIds
-  const current = useRef({ route, onSelect, quality, restore, related })
-  current.current = { route, onSelect, quality, restore, related }
+  const current = useRef({ route, onSelect, quality, restore, related, backgroundPlaying })
+  current.current = { route, onSelect, quality, restore, related, backgroundPlaying }
   const sceneSignature = JSON.stringify([mission.id, mission.assets, mission.interfaces])
   const sceneMission = useRef(mission)
   sceneMission.current = mission
@@ -93,12 +97,15 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
         select: id => current.current.onSelect(id),
         ready: () => setStatus('ready'),
         failure: () => setStatus('failed'),
-      })
+      }, replay)
       engine.current = instance
+      instance.setBackgroundPlaying(snapshot.backgroundPlaying)
       if (snapshot.restore.pose) instance.setState({ ...snapshot.route, quality: snapshot.quality, related: snapshot.related }, { pose: snapshot.restore.pose })
     }).catch(() => { if (active) setStatus('failed') })
     return () => { active = false; engine.current?.dispose(); engine.current = null }
-  }, [sceneSignature, generation, engine])
+  }, [sceneSignature, generation, engine, replay])
+
+  useEffect(() => { engine.current?.setBackgroundPlaying(backgroundPlaying) }, [backgroundPlaying, engine])
 
   useEffect(() => {
     const snapshot = current.current
@@ -131,6 +138,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
             if (event.key === '-') engine.current?.zoom(1.16)
             if (event.key.startsWith('Arrow')) engine.current?.orbitHorizVert(event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0, event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)
           }} />
+        <div className="orbital-sky-aim" data-sky-aim="" hidden aria-hidden="true"><span data-sky-aim-label="" /></div>
         {mission.assets.map(asset => (
           <button key={asset.id} data-scene-pin={asset.id} aria-label={t('Valitse 3D:ssä {asset}', { asset: t(asset.name) })} hidden
             className={`scene-pin ${asset.id === route.assetId ? 'selected' : ''} ${asset.kind === 'Maa-asema' ? 'station-pin' : ''}`}
@@ -144,12 +152,21 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
 
       <div className="stage-title">
         {route.view === 'overview' && <div className="mode-label">{t('Koko missio')}</div>}
-        <h1>{t(mission.name)}</h1>
-        <p>{t(mission.payload)} <span aria-hidden="true">·</span> LEO</p>
-        {onStartGuide && <button id="start-guided-demo" type="button" className="button primary guided-demo-start" onClick={onStartGuide}><Play size={14} aria-hidden="true" />{t('Aloita ohjattu demo')}</button>}
+        <h1>{replay ? 'Starlink 15-18' : t(mission.name)}</h1>
+        <p>{replay ? t('Näkymä Echo-01:stä') : t(mission.payload)} <span aria-hidden="true">·</span> {mission.id === 'kiertorata-01'
+          ? `${ORBIT_ALTITUDE_KM} km · ${ORBIT_SPEED_KM_PER_S.toLocaleString(language, { maximumFractionDigits: 2 })} km/s` : 'LEO'}</p>
+        <div className="stage-intro-actions">
+          {onStartGuide && <button id="start-guided-demo" type="button" className="button primary guided-demo-start" onClick={onStartGuide}><Play size={14} aria-hidden="true" />{t('Aloita ohjattu demo')}</button>}
+          {openSky && <a id="ground-view-link" className="button ground-view-link" href={`?view=sky&lang=${language}`} onClick={event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+            event.preventDefault()
+            openSky(event.currentTarget.href)
+          }}><Globe2 size={15} aria-hidden="true" />{t('Katso maanpinnalta')}</a>}
+        </div>
       </div>
 
-      <div className="stage-left" aria-label={t("Tietokerrokset ja kameran työkalut")}>
+      {openSky && status === 'ready' && <OrbitalSkyMenu engine={engine} />}
+      <div className="stage-left" hidden={replay} aria-label={t("Tietokerrokset ja kameran työkalut")}>
         <div role="group" aria-label={t("Tietokerrokset")} className="vertical-tools">
           {layerOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className="tool-icon" title={t(label)} aria-label={t(label)} aria-pressed={route.layer === id} onClick={() => onLayer(id)}><Icon size={18} /></button>)}
         </div>
@@ -165,9 +182,9 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
       {status === 'failed' && <div className="no-webgl" role="status"><Box size={28} /><h2>{t("3D-näkymä ei ole käytettävissä")}</h2><p>{t("Kohteet ovat käytettävissä luettelossa.")}</p><div className="button-row"><button className="button" type="button" onClick={() => { setQuality('light'); setGeneration(value => value + 1) }}><RotateCcw size={15} />{t("Yritä uudelleen")}</button><button className="button primary" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button></div></div>}
       {status === 'loading' && <p className="scene-loading" role="status">{t("Ladataan satelliittia…")}</p>}
 
-      {help && !deviceTest && !timeline && status !== 'failed' && <aside className="quick-guide" aria-label={t("3D-pikaopaste")}><CircleHelp size={17} /><span>{t("Vedä kiertääksesi. Lähennä rullalla tai nipistämällä. Valitse osa napauttamalla.")}</span><button type="button" className="icon-button" aria-label={t("Sulje opaste")} onClick={dismissHelp}><X size={15} /></button></aside>}
+      {help && !deviceTest && !replay && !timeline && status !== 'failed' && <aside className="quick-guide" aria-label={t("3D-pikaopaste")}><CircleHelp size={17} /><span>{t("Vedä kiertääksesi. Lähennä rullalla tai nipistämällä. Valitse osa napauttamalla.")}</span><button type="button" className="icon-button" aria-label={t("Sulje opaste")} onClick={dismissHelp}><X size={15} /></button></aside>}
 
-      {(status !== 'failed' || timeline) && (
+      {!replay && (status !== 'failed' || timeline) && (
         <div className="stage-bottom">
           {timeline ?? <>
           {route.view === 'explode' && <label className="explosion-slider"><span>{t("Osien etäisyys")}</span><input aria-label={t("Osien etäisyys")} type="range" min="0" max="100" value={Math.round(route.explosion * 100)} onChange={event => onExplosion(Number(event.target.value) / 100)} /><output>{Math.round(route.explosion * 100)} %</output></label>}
@@ -178,7 +195,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, onSelect, onVie
         </div>
       )}
 
-      <div className="stage-footnote">
+      <div className="stage-footnote" hidden={replay}>
         <span className="stage-key"><span className="mini-cross" aria-hidden="true">⊕</span> {t(selected?.short ?? 'Havainnollinen malli')}</span>
         <div className="footnote-actions">
           {!route.card && <button className="text-button" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button>}

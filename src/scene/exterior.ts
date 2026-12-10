@@ -54,7 +54,7 @@ export function wings(m: SatelliteMaterials) {
   const group = new Group()
   const sectionWidth = 1.23
   const edgeX = sectionWidth / 2 - 0.01
-  // Open gaps and hinge barrels separate the five photovoltaic sections.
+  // Narrow bridges leave the gaps between photovoltaic sections visible.
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.37
     roundedBox(group, m.carbon, [sectionWidth, 1.41, 0.045], [x, 0, 0], 0.012)
@@ -71,7 +71,7 @@ export function wings(m: SatelliteMaterials) {
     box(group, m.shade, [sectionWidth - 0.06, 0.031, 0.031], [x, 0, -0.032])
     if (section < 2) {
       for (const y of [-0.48, 0.48]) {
-        cylinder(group, m.titanium, [0.041, 0.041], 0.22, [x + 0.685, y, -0.012], 'x', 16)
+        box(group, m.metal, [0.196, 0.026, 0.024], [x + 0.685, y, -0.004])
       }
     }
   }
@@ -86,22 +86,16 @@ export function radar(m: SatelliteMaterials) {
   const group = new Group()
   const array = new Group()
   array.rotation.x = -0.94
-  // Shallow rails and deployment joints give the illustrated aperture a readable edge in close-up.
+  // Keep the front faces flush and the thicker deployment detail behind them.
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.43
-    roundedBox(array, m.carbon, [1.416, 0.93, 0.08], [x, 0, 0], 0.014)
-    roundedBox(array, m.shade, [1.364, 0.871, 0.016], [x, 0, 0.042], 0.007)
-    const surface = new Mesh(new PlaneGeometry(1.326, 0.822), m.radar)
-    surface.position.set(x, 0, 0.051)
+    roundedBox(array, m.carbon, [1.422, 0.93, 0.08], [x, 0, 0], 0.009)
+    const surface = new Mesh(new PlaneGeometry(1.404, 0.91), m.radar)
+    surface.position.set(x, 0, 0.041)
     array.add(surface)
-    for (const y of [-0.447, 0.447]) {
-      box(array, m.metal, [1.391, 0.018, 0.037], [x, y, 0.043])
-      box(array, m.shade, [1.35, 0.01, 0.012], [x, y * 0.946, 0.054])
-      for (const offset of [-0.596, 0, 0.596]) fastener(array, m, [x + offset, y, 0.064], 'z', 0.011)
-    }
-    for (const edge of [-0.687, 0.687]) {
-      box(array, m.metal, [0.015, 0.871, 0.036], [x + edge, 0, 0.043])
-      box(array, m.shade, [0.01, 0.842, 0.009], [x + edge * 0.974, 0, 0.053])
+    for (const y of [-0.46, 0.46]) {
+      box(array, m.metal, [1.405, 0.009, 0.02], [x, y, 0.034])
+      for (const offset of [-0.49, 0.49]) box(array, m.shade, [0.042, 0.02, 0.008], [x + offset, y, 0.044])
     }
     for (const y of [-0.258, 0.258]) {
       box(array, m.metal, [1.39, 0.039, 0.042], [x, y, -0.05])
@@ -132,10 +126,12 @@ export function antenna(m: SatelliteMaterials) {
   roundedBox(group, m.metal, [0.275, 0.082, 0.21], [0, -0.01, 0], 0.015)
   for (const x of [-0.1, 0.1]) fastener(group, m, [x, 0.005, 0.08], 'y', 0.012)
   cylinder(group, m.titanium, [0.073, 0.058], 0.16, [0, -0.098, 0])
-  strut(group, m.carbon, [0, -0.14, 0.015], [0.125, -1.13, 0.278], 0.041)
+  strut(group, m.carbon, [0, -0.14, 0.015], [0.116, -1.06, 0.261], 0.033)
   strut(group, m.metal, [0.045, -0.42, 0.09], [0.067, -0.57, 0.13], 0.049)
-  roundedBox(group, m.shade, [0.211, 0.088, 0.168], [0.125, -1.11, 0.278], 0.019)
-  roundedBox(group, m.ceramic, [0.155, 0.025, 0.125], [0.125, -1.163, 0.284], 0.01)
+  strut(group, m.metal, [0.116, -1.057, 0.261], [0.075, -1.102, 0.277], 0.012)
+  strut(group, m.metal, [0.116, -1.057, 0.261], [0.222, -1.147, 0.342], 0.012)
+  const plate = roundedBox(group, m.metal, [0.23, 0.018, 0.156], [0.149, -1.129, 0.311], 0.005)
+  plate.rotation.set(0.16, 0, -0.3)
   wire(group, m.cable, [[-0.09, -0.028, 0.068], [-0.09, -0.145, 0.076], [-0.015, -0.229, 0.073], [0.03, -0.343, 0.078]], 0.009)
   return batchMeshes(group)
 }

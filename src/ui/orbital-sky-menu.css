@@ -1,0 +1,179 @@
+.orbital-sky-menu {
+  position: absolute;
+  z-index: 3;
+  inset: 26px 26px auto auto;
+}
+
+.orbital-sky-trigger {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 41px;
+  margin-inline-end: 50px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.orbital-sky-trigger svg,
+.orbital-sky-body svg {
+  color: var(--accent);
+}
+
+.orbital-sky-trigger:hover,
+.orbital-sky-trigger[aria-expanded='true'] {
+  border-color: #487677;
+  background: var(--accent-quiet);
+}
+
+.orbital-sky-popover {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto auto;
+  display: flex;
+  flex-direction: column;
+  width: min(18rem, calc(100vw - 64px));
+  max-height: clamp(11rem, calc(100dvh - var(--header) - 155px), 30rem);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 30px #0007;
+}
+
+.orbital-sky-popover[hidden] { display: none; }
+
+.orbital-sky-heading,
+.orbital-sky-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 8px 10px 8px 12px;
+}
+
+.orbital-sky-heading { border-bottom: 1px solid var(--line); }
+.orbital-sky-heading h2 { font-size: 13px; font-weight: 640; }
+.orbital-sky-heading time { color: var(--muted); font: 11px var(--mono); }
+.orbital-sky-heading .orbital-sky-close { min-width: 34px; min-height: 34px; }
+
+.orbital-sky-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+
+.orbital-sky-content ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orbital-sky-content li + li { border-top: 1px solid var(--line); }
+
+.orbital-sky-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  font-size: 12px;
+}
+
+.orbital-sky-body[aria-disabled='true'] { cursor: default; }
+.orbital-sky-body[aria-disabled='false']:hover { background: var(--surface-3); }
+.orbital-sky-body:focus-visible { outline-offset: -2px; }
+.orbital-sky-body-text { display: grid; gap: 2px; }
+.orbital-sky-body small { color: var(--muted); font-size: 11px; }
+.orbital-sky-body small[data-visible='true'] { color: var(--accent); }
+.orbital-sky-content p { padding: 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.orbital-sky-actions { gap: 8px; border-top: 1px solid var(--line); }
+.orbital-sky-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 11px;
+  line-height: 1.35;
+  text-underline-offset: 3px;
+}
+.orbital-sky-actions .orbital-sky-restore { min-height: 36px; flex: none; }
+
+.orbital-sky-aim {
+  position: absolute;
+  z-index: 1;
+  top: var(--sky-aim-y, 50%);
+  left: var(--sky-aim-x, 50%);
+  width: var(--sky-aim-size, 30px);
+  aspect-ratio: 1;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #03060d99;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.orbital-sky-aim > span {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 7px);
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 900px) {
+  .orbital-sky-popover { max-height: clamp(14rem, calc(63svh - 160px), 29rem); }
+}
+
+@media (max-width: 720px) {
+  .orbital-sky-menu { inset: 15px 10px auto auto; }
+  .orbital-sky-trigger { margin-inline-end: 46px; }
+  .stage:has(.orbital-sky-trigger[aria-expanded='true']) .quick-guide { visibility: hidden; }
+  .orbital-sky-popover {
+    inset-block-start: 124px;
+    max-height: clamp(10.75rem, calc(59svh - 227px), 18rem);
+  }
+  .orbital-sky-heading,
+  .orbital-sky-actions { padding-block: 4px; }
+  .orbital-sky-heading .orbital-sky-close,
+  .orbital-sky-actions a,
+  .orbital-sky-actions .orbital-sky-restore,
+  .orbital-sky-body { min-height: 44px; }
+}
+
+@media (max-width: 480px) {
+  .orbital-sky-trigger { width: 42px; justify-content: center; padding: 0; }
+  .orbital-sky-trigger span { display: none; }
+}
+
+@media (max-width: 360px) {
+  .stage:has(.orbital-sky-menu) .stage-intro-actions { gap: 4px; }
+  .stage:has(.orbital-sky-menu) .stage-intro-actions .button {
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+  .orbital-sky-actions { padding-inline: 7px; }
+  .orbital-sky-actions .orbital-sky-restore {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}

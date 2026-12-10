@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { expect, test } from '@playwright/test'
 
 test('antenna, receiver, SAT-04 and matrix share 3D selection and browser history', async ({ page }, testInfo) => {
@@ -57,27 +58,36 @@ test('antenna, receiver, SAT-04 and matrix share 3D selection and browser histor
 })
 
 test('orbital background moves, honors reduced motion, and remembers a pause', async ({ page }) => {
-  const image = page.waitForResponse(response => response.url().endsWith('/media/orbit-dawn.jpg'))
   await page.goto('/?lang=en')
-  expect((await image).ok()).toBe(true)
   const sky = page.locator('.sky')
+  const canvas = page.locator('.stage canvas')
+  const orbitTime = () => canvas.evaluate(surface => Number(surface.getAttribute('data-orbit-seconds')))
   const pause = page.getByRole('button', { name: 'Pause background motion' })
   const play = page.getByRole('button', { name: 'Play background motion' })
-  await expect(sky).toHaveCSS('animation-play-state', 'running')
-  const position = await sky.evaluate(layer => getComputedStyle(layer).transform)
-  await expect.poll(() => sky.evaluate(layer => getComputedStyle(layer).transform)).not.toBe(position)
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-orbit-seconds', /^\d/)
+  await expect(sky).toHaveAttribute('data-playing', 'true')
+  const start = await orbitTime()
+  await expect.poll(orbitTime).toBeGreaterThan(start)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await expect(sky).toHaveAttribute('data-playing', 'false')
+  await expect(play).toBeVisible()
+  const reduced = await orbitTime()
+  await delay(240)
+  expect(await orbitTime()).toBe(reduced)
+
   await play.click()
-  await expect(sky).toHaveCSS('animation-play-state', 'running')
+  await expect(sky).toHaveAttribute('data-playing', 'true')
+  await expect.poll(orbitTime).toBeGreaterThan(reduced)
   await pause.click()
-  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await expect(sky).toHaveAttribute('data-playing', 'false')
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.reload()
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
   await expect(play).toBeVisible()
-  await expect(sky).toHaveCSS('animation-play-state', 'paused')
+  await expect(sky).toHaveAttribute('data-playing', 'false')
 })
 
 test('phone atlas keeps the scene and controls inside the viewport', async ({ browser }, testInfo) => {

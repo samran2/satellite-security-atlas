@@ -8,10 +8,17 @@ import type { Asset, Mission } from '../domain/mission.ts'
 import { interfaceAssets } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, View } from '../domain/navigation.ts'
 import { lightSatellite } from './lighting.ts'
+import { createOrbitalEarth } from './orbitalEarth.ts'
 import { createSatellite } from './satellite.ts'
 
 const homeDirection = new Vector3(0.52, 0.64, 1).normalize()
 const detailViews: Record<string, { target: Vector3; direction: Vector3; width: number; height: number } | undefined> = {
+  antenna: {
+    target: new Vector3(0.09, -0.91, 0.14),
+    direction: new Vector3(0.46, -0.52, -1).normalize(),
+    width: 2.27,
+    height: 1.64,
+  },
   optics: {
     target: new Vector3(0.98, 0.02, 0.07),
     direction: new Vector3(0.66, 0.9, 1).normalize(),
@@ -36,7 +43,13 @@ export class AtlasRenderer {
   private readonly renderer: WebGLRenderer
   private readonly controls: OrbitControls
   private readonly model: ReturnType<typeof createSatellite>
-  private readonly disposeLighting: () => void
+  private readonly lighting: ReturnType<typeof lightSatellite>
+  private readonly earth: ReturnType<typeof createOrbitalEarth>
+  private skyTarget: string | null = null
+  private framedReplay = false
+  private readonly skyAim: HTMLElement | null
+  private readonly skyAimLabel: HTMLElement | null
+  private backgroundTimer = 0
   private readonly guides = new Group()
   private readonly labels = new Map<string, HTMLButtonElement>()
   private readonly ray = new Raycaster()
@@ -58,7 +71,7 @@ export class AtlasRenderer {
   private height = 1
   private renderedMeshes: Mesh[] = []
 
-  constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private mission: Mission, state: SceneState, private events: SceneEvents) {
+  constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private mission: Mission, state: SceneState, private events: SceneEvents, starlinkReplay = false) {
     this.state = state
     const context = canvas.getContext('webgl2', { alpha: true, antialias: state.quality !== 'light', powerPreference: 'high-performance' })
     if (!context) throw new Error('WebGL2 ei ole käytettävissä.')
@@ -68,7 +81,10 @@ export class AtlasRenderer {
     this.renderer.toneMappingExposure = 1.19
     this.renderer.shadowMap.autoUpdate = false
     this.model = createSatellite(mission.assets, this.invalidate)
-    this.disposeLighting = lightSatellite(this.scene)
+    this.lighting = lightSatellite(this.scene)
+    this.skyAim = host.querySelector('[data-sky-aim]')
+    this.skyAimLabel = host.querySelector('[data-sky-aim-label]')
+    this.earth = createOrbitalEarth(this.scene, this.invalidate, homeDirection, { event: starlinkReplay ? 'starlink' : undefined })
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.minDistance = 1.65
     this.controls.maxDistance = 31
@@ -101,7 +117,63 @@ export class AtlasRenderer {
     return { position: this.camera.position.toArray(), target: this.controls.target.toArray() }
   }
 
+  setBackgroundPlaying(playing: boolean) {
+    this.earth.setPlaying(playing)
+    this.invalidate()
+  }
+
+  skySnapshot() {
+    return {
+      utc: this.earth.epoch.getTime() + this.earth.elapsedSeconds * 1000,
+      bodies: this.earth.bodies.map(({ id, visible, occluded }) => ({ id, visible, occluded })),
+    }
+  }
+
+  replaySnapshot() {
+    const info = this.earth.eventInfo
+    return {
+      info, failed: this.earth.eventFailed || this.contextLost, playing: this.earth.animating,
+      seconds: this.earth.elapsedSeconds,
+      utc: this.earth.epoch.getTime() + this.earth.elapsedSeconds * 1000,
+    }
+  }
+
+  restartReplay() {
+    if (!this.earth.eventInfo) return
+    this.earth.setElapsedSeconds(0)
+    this.framedReplay = false
+    this.invalidate()
+  }
+
+  lookAtBody(id: string, label = id) {
+    const body = this.earth.bodies.find(item => item.id === id)
+    const direction = this.earth.directionToBody(id)
+    if (!direction || (id !== 'Starlink' && (!body || body.occluded))) return
+    this.skyTarget = id
+    this.autoFit = false
+    this.model.root.visible = false
+    this.guides.visible = false
+    if (this.skyAimLabel) this.skyAimLabel.textContent = label
+    for (const label of this.labels.values()) label.hidden = true
+    const target = this.controls.target.clone()
+    this.setCamera(target.clone().addScaledVector(direction, -12), target, true)
+    this.invalidate()
+  }
+
+  restoreOrbitView() {
+    this.skyTarget = null
+    this.camera.fov = 35
+    this.camera.updateProjectionMatrix()
+    if (this.skyAim) this.skyAim.hidden = true
+    this.model.root.visible = true
+    this.guides.visible = true
+    this.autoFit = true
+    this.focus(true)
+    this.invalidate()
+  }
+
   setState(state: SceneState, options: { focus?: boolean; pose?: CameraPose; immediate?: boolean } = {}) {
+    if (this.skyTarget && (state.view !== this.state.view || state.assetId !== this.state.assetId || state.layer !== this.state.layer || options.focus)) this.restoreOrbitView()
     this.state = state
     this.applyQuality()
     this.layoutParts()
@@ -140,6 +212,7 @@ export class AtlasRenderer {
   dispose() {
     this.stopped = true
     cancelAnimationFrame(this.frame)
+    window.clearTimeout(this.backgroundTimer)
     this.resizeObserver.disconnect()
     this.canvas.removeEventListener('pointerdown', this.down)
     this.canvas.removeEventListener('pointermove', this.move)
@@ -151,7 +224,8 @@ export class AtlasRenderer {
     this.controls.dispose()
     this.disposeGuides()
     this.model.dispose()
-    this.disposeLighting()
+    this.lighting.dispose()
+    this.earth.dispose()
     this.renderer.dispose()
     if (!this.contextLost) this.renderer.forceContextLoss()
     for (const label of this.labels.values()) label.hidden = true
@@ -161,6 +235,7 @@ export class AtlasRenderer {
     const oldAspect = this.camera.aspect
     this.width = Math.max(this.host.clientWidth, 1)
     this.height = Math.max(this.host.clientHeight, 1)
+    this.earth.resize(this.width, this.height)
     this.camera.aspect = this.width / this.height
     this.camera.updateProjectionMatrix()
     this.applyQuality()
@@ -192,6 +267,7 @@ export class AtlasRenderer {
   private layoutParts() {
     const { view, assetId, layer, explosion } = this.state
     const cutaway = this.interiorVisible()
+    this.lighting.setInspection(Boolean(cutaway))
     this.model.skin.visible = !cutaway || view === 'explode'
     this.model.skin.position.set(0, 0, view === 'explode' ? -1.05 * explosion : 0)
     const links = layer === 'links' && assetId ? interfaceAssets(this.mission, assetId) : []
@@ -336,10 +412,36 @@ export class AtlasRenderer {
     }
     this.controls.update()
     this.guides.getObjectByName('reticle')?.quaternion.copy(this.camera.quaternion)
-    this.updateLabels()
+    if (this.skyTarget) {
+      const base = this.skyTarget === 'Starlink' ? 16 : 35
+      const fov = 360 / Math.PI * Math.atan(Math.tan(base * Math.PI / 360) * this.controls.getDistance() / 12)
+      if (Math.abs(fov - this.camera.fov) > 0.001) {
+        this.camera.fov = fov
+        this.camera.updateProjectionMatrix()
+      }
+    }
+    this.earth.update(t, this.camera)
+    if (this.earth.eventInfo && !this.framedReplay) {
+      this.framedReplay = true
+      this.lookAtBody('Starlink')
+    }
+    if (this.skyTarget && this.skyAim) {
+      const direction = this.earth.directionToBody(this.skyTarget)
+      const point = direction?.multiplyScalar(5).add(this.camera.position).project(this.camera)
+      const visible = this.skyTarget === 'Starlink' || this.earth.bodies.some(body => body.id === this.skyTarget && !body.occluded)
+      this.skyAim.hidden = this.skyTarget === 'Starlink' || !point || !visible || point.z > 1 || point.z < -1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1
+      if (!this.skyAim.hidden && point) {
+        this.skyAim.style.left = `${(point.x + 1) * 50}%`
+        this.skyAim.style.top = `${(1 - point.y) * 50}%`
+      }
+    }
+    if (this.earth.ready && this.lighting.setOrbitLight(this.earth.sunDirection, this.earth.earthDirection, this.earth.solarVisibility)) this.renderer.shadowMap.needsUpdate = true
+    if (!this.skyTarget) this.updateLabels()
     if (this.compass) this.compass.style.transform = `rotate(${Math.round(-this.controls.getAzimuthalAngle() * 180 / Math.PI)}deg)`
     this.renderer.render(this.scene, this.camera)
     this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : 'idle'
+    this.canvas.dataset.earthState = this.earth.ready ? 'ready' : 'fallback'
+    this.canvas.dataset.orbitSeconds = this.earth.elapsedSeconds.toFixed(3)
     this.canvas.dataset.frameCount = String(++this.rendered)
     this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls)
     this.canvas.dataset.triangles = String(this.renderer.info.render.triangles)
@@ -352,6 +454,9 @@ export class AtlasRenderer {
       this.firstFrame = false
       this.events.ready()
     }
+    // Orbital motion is slow. Draw it at 24 Hz while idle, with full-rate input and camera transitions.
+    window.clearTimeout(this.backgroundTimer)
+    if (this.earth.animating && !this.frame) this.backgroundTimer = window.setTimeout(this.invalidate, 1000 / 24)
   }
 
   private updateLabels() {
@@ -415,7 +520,7 @@ export class AtlasRenderer {
   private up = (event: PointerEvent) => {
     const shouldPick = this.pointer?.id === event.pointerId && this.activePointers.size === 1
     this.releasePointer(event)
-    if (!shouldPick) return
+    if (!shouldPick || this.skyTarget) return
     const bounds = this.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new Vector2((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1), this.camera)
     const surfaces = this.ray.intersectObjects(this.renderedMeshes, false)
@@ -429,6 +534,7 @@ export class AtlasRenderer {
 
   private visibility = () => {
     if (document.hidden) {
+      window.clearTimeout(this.backgroundTimer)
       cancelAnimationFrame(this.frame)
       this.frame = 0
     } else this.invalidate()
