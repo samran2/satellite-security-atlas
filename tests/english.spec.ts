@@ -30,3 +30,13 @@ test('English view localizes the 3D demo, evidence, exercises, and assessment co
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.getByLabel('Implementation status')).toHaveValue('Puute')
 })
+
+test('English asset cards localize interface explanations and control titles', async ({ page }) => {
+  await page.goto('/?lang=en&kuva=close&kohde=wings')
+  await expect(page.getByRole('heading', { name: 'Solar arrays', exact: true })).toBeVisible()
+  await expect.soft(page.getByText('Power generation determines the platform and payload energy margins.', { exact: true })).toBeVisible()
+
+  await page.goto('/?lang=en&kuva=cutaway&kohde=receiver&kerros=controls')
+  await expect(page.getByRole('heading', { name: 'Command receiver', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /SAT-04 · Command authenticity and freshness/ })).toBeVisible()
+})

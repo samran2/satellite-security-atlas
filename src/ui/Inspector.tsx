@@ -91,10 +91,10 @@ function AssetContent({ mission, asset, route, actions, statusFor }: { mission: 
         const outgoing = asset.id === link.from
         const other = mission.assets.find(item => item.id === (outgoing ? link.to : link.from))
         if (!other) return null
-        return <button type="button" className="list-row" key={link.id} onClick={event => actions.selectAsset(other.id, event.currentTarget)}><span className="row-icon">{outgoing ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}</span><span className="row-main"><strong>{t(other.name)}</strong><small>{t(link.kind)} · {t(outgoing ? 'Lähtevä' : 'Saapuva')}</small><small>{link.purpose}</small></span><Chevron /></button>
+        return <button type="button" className="list-row" key={link.id} onClick={event => actions.selectAsset(other.id, event.currentTarget)}><span className="row-icon">{outgoing ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}</span><span className="row-main"><strong>{t(other.name)}</strong><small>{t(link.kind)} · {t(outgoing ? 'Lähtevä' : 'Saapuva')}</small><small>{t(link.purpose)}</small></span><Chevron /></button>
       })}</div> : <p className="muted">{t("Kohteelle ei ole kytketty rajapintoja.")}</p>}
     </section> : null}
-    {route.layer === 'controls' && <section className="content-block"><h3><Shield size={15} />{t("Kohteen suojaukset")}</h3><div className="list-rows">{ids.map(id => <button type="button" className="list-row" key={id} onClick={() => actions.selectControl(id)}><span className="row-main"><strong>{id} · {mission.controls.find(control => control.id === id)?.title}</strong><small><StatusPill status={statusFor(id)} /></small></span><Chevron /></button>)}</div></section>}
+    {route.layer === 'controls' && <section className="content-block"><h3><Shield size={15} />{t("Kohteen suojaukset")}</h3><div className="list-rows">{ids.map(id => <button type="button" className="list-row" key={id} onClick={() => actions.selectControl(id)}><span className="row-main"><strong>{id} · {t(mission.controls.find(control => control.id === id)?.title ?? '')}</strong><small><StatusPill status={statusFor(id)} /></small></span><Chevron /></button>)}</div></section>}
     {asset.id === 'receiver' && actions.exercise && <button type="button" className="button" onClick={() => actions.exercise?.('H2')}>{t("Avaa H2-harjoitus")}<ArrowRight size={15} /></button>}
   </div>
 }
