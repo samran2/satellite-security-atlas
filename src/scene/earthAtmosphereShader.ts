@@ -84,6 +84,30 @@ vec2 equirectangularGradient(vec3 point, vec3 ray, float distance, vec3 rayGradi
   );
 }
 
+float oceanGlint(vec3 normal, vec3 ray, float sunCosine, float viewCosine) {
+  // Only wave facets with this normal reflect the Sun toward the observer.
+  vec3 bisector = sunlight - ray;
+  float lengthSquared = dot(bisector, bisector);
+  if (lengthSquared < 0.000001) return 0.0;
+  vec3 facet = bisector * inversesqrt(lengthSquared);
+  float normalCosine = clamp(dot(normal, facet), 0.0, 1.0);
+  if (normalCosine < 0.82) return 0.0; // Slopes this steep have negligible probability.
+  float cosineSquared = normalCosine * normalCosine;
+  float slopeSquared = (1.0 - cosineSquared) / cosineSquared;
+  // Isotropic Cox–Munk slopes for an illustrative 5 m/s surface wind.
+  const float meanSquareSlope = 0.003 + 0.00512 * 5.0;
+  float distribution = exp(-slopeSquared / meanSquareSlope) / (PI * meanSquareSlope * cosineSquared * cosineSquared);
+  float incident = clamp(dot(sunlight, facet), 0.0001, 1.0);
+  // Unpolarized air-to-water Fresnel reflectance and geometric wave masking.
+  const float waterIndex = 1.333;
+  float transmitted = sqrt(1.0 - (1.0 - incident * incident) / (waterIndex * waterIndex));
+  float rs = (incident - waterIndex * transmitted) / (incident + waterIndex * transmitted);
+  float rp = (waterIndex * incident - transmitted) / (waterIndex * incident + transmitted);
+  float fresnel = 0.5 * (rs * rs + rp * rp);
+  float masking = min(1.0, 2.0 * normalCosine * min(sunCosine, viewCosine) / incident);
+  return distribution * fresnel * masking / (4.0 * max(viewCosine, 0.0001));
+}
+
 vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) {
   float longitude = atan(-point.z, point.x) - greenwich;
   float latitude = asin(clamp(point.y, -1.0, 1.0));
@@ -98,17 +122,29 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   // The day texture remains the terrain's reflectance. Diffuse twilight fades into the unlit surface.
   float diffuse = smoothstep(-0.15, 0.27, solarCosine);
   vec3 ambient = vec3(0.0014) + vec3(0.074, 0.084, 0.101) * diffuse;
-  vec3 direct = 1.65 * max(solarCosine, 0.0) * solarBeam(point);
+  vec3 surfaceSun = 1.65 * solarBeam(point);
+  vec3 direct = max(solarCosine, 0.0) * surfaceSun;
   vec3 surfaceIrradiance = (ambient + direct) * viewTransmission;
   // Blue Marble is already color-balanced. Preserve the column's luminance without
   // applying a second strong white balance to daylit terrain and cloud albedo.
   float brightness = dot(surfaceIrradiance, vec3(0.2126, 0.7152, 0.0722));
   float daylightBalance = 0.95 * smoothstep(0.085, 0.37, solarCosine);
   vec3 surfaceColor = albedo * mix(surfaceIrradiance, vec3(brightness), daylightBalance);
+  float neutralAlbedo = min(min(albedo.r, albedo.g), albedo.b);
+  if (waterMaskReady && solarCosine > 0.0 && viewCosine > 0.0 && neutralAlbedo < 0.30) {
+    float glint = oceanGlint(point, ray, solarCosine, viewCosine);
+    if (glint > 0.0) {
+      float waterCoverage = textureGrad(waterMask, uv, uvDx, uvDy).r;
+      // The observed composite already includes clouds and sea ice. Use the
+      // weakest linear-light channel to estimate how much open water is visible.
+      float clearWater = waterCoverage * (1.0 - smoothstep(0.016, 0.30, neutralAlbedo));
+      surfaceColor += clearWater * glint * surfaceSun * viewTransmission;
+    }
+  }
   if (nightLightsReady && solarCosine < -0.035) {
     float darkness = 1.0 - smoothstep(-0.16, -0.035, solarCosine);
     // The daylight composite has clouds baked in. Bright neutral albedo approximates cloud veiling.
-    float neutralCover = smoothstep(0.24, 0.68, min(min(albedo.r, albedo.g), albedo.b));
+    float neutralCover = smoothstep(0.24, 0.68, neutralAlbedo);
     float emission = textureGrad(nightLights, uv, uvDx, uvDy).r * darkness * (1.0 - 0.72 * neutralCover);
     surfaceColor += vec3(0.21, 0.16, 0.112) * emission * viewTransmission;
   }

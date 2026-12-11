@@ -9,14 +9,16 @@ test('the opt-in device test discards a short drag and exports a complete run', 
   const status = panel.getByRole('status')
   const reportButton = panel.getByRole('button', { name: 'Download measurement report', exact: true })
 
-  await page.goto('/?lang=en')
-  await expect(canvas).toBeVisible()
-  await expect(panel).toHaveCount(0)
-
-  await page.goto('/?device-test=1&lang=en')
+  // Keep the 4K response out of the first frame's transfer count.
+  await page.route('**/media/earth-blue-marble.webp', async route => {
+    await page.locator('canvas[data-earth-base-ready-at]').waitFor()
+    await route.continue()
+  })
+  await page.goto('/?device-test=1&lang=en&quality=light', { waitUntil: 'domcontentloaded' })
   await expect(panel).toBeVisible()
   await expect(canvas).toHaveAttribute('data-camera-motion', 'idle')
-  await page.getByRole('combobox', { name: 'Rendering quality', exact: true }).selectOption('light')
+  await expect(page.getByRole('combobox', { name: 'Rendering quality', exact: true })).toHaveValue('light')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
   const bounds = await canvas.boundingBox()
   if (!bounds) throw new Error('The rendered satellite canvas has no bounds.')
   const x = bounds.x + bounds.width * 0.52
@@ -53,9 +55,21 @@ test('the opt-in device test discards a short drag and exports a complete run', 
   const report = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(report).toMatchObject({
     version: 1,
-    environment: { quality: 'light', view: 'exterior', viewport: { width: 1440, height: 900 } },
-    initialLoad: { rendererAsset: expect.stringMatching(/^renderer-.*\.js$/) },
+    environment: { quality: 'light', antialias: false, view: 'exterior', viewport: { width: 1440, height: 900 } },
+    initialLoad: {
+      rendererAsset: expect.stringMatching(/^renderer-.*\.js$/), initialAssetsLoaded: true,
+      loadStages: { atDragStart: { refinement: 'ready', detailTiles: 0 } },
+    },
   })
+  const { firstRenderedEarth, atDragStart } = report.initialLoad.loadStages
+  expect(firstRenderedEarth.atMs).toBeLessThan(atDragStart.sampledAtMs)
+  expect(firstRenderedEarth.resourceCount).toBeLessThan(atDragStart.resourceCount)
+  expect(report.initialLoad.transferredBytes).toBe(atDragStart.transferredBytes)
+  const mapBytes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .map(entry => entry as PerformanceResourceTiming)
+    .find(entry => entry.name.endsWith('/media/earth-blue-marble.webp'))?.transferSize)
+  expect(mapBytes).toBeGreaterThan(0)
+  expect(atDragStart.transferredBytes - firstRenderedEarth.transferredBytes).toBeGreaterThanOrEqual(mapBytes!)
   expect(report.measurement.durationMs).toBeGreaterThanOrEqual(10_000)
   expect(report.measurement.framesObserved).toBeGreaterThan(0)
   for (const value of [report.measurement.medianFps, report.measurement.frameP95Ms, report.measurement.dragP95Ms]) {

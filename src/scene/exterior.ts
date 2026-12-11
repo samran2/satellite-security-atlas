@@ -87,7 +87,14 @@ export function wings(m: SatelliteMaterials) {
   for (let section = -2; section <= 2; section++) {
     const x = section * 1.37
     roundedBox(group, m.carbon, [sectionWidth, 1.41, 0.045], [x, 0, 0], 0.012)
-    const cells = new Mesh(new PlaneGeometry(sectionWidth - 0.041, 1.36), m.solar)
+    const face = new PlaneGeometry(sectionWidth - 0.041, 1.36)
+    // The showroom image shows the exposed centre strip running across four
+    // wings and lengthwise on the outboard wing. Rotate both surface maps together.
+    if (section === 2) {
+      const uv = face.getAttribute('uv')
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), 1 - uv.getX(i))
+    }
+    const cells = new Mesh(face, m.solar)
     cells.position.set(x, 0, 0.024)
     group.add(cells)
     for (const y of [-0.694, 0.694]) {
@@ -102,6 +109,7 @@ export function wings(m: SatelliteMaterials) {
       for (const y of [-0.48, 0.48]) {
         box(group, m.metal, [0.196, 0.026, 0.024], [x + 0.685, y, -0.004])
       }
+      box(group, m.metal, [0.19, 0.015, 0.017], [x + 0.685, 0, -0.004])
     }
   }
   for (const x of [-0.61, 0.61]) {

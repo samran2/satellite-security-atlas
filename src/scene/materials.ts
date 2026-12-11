@@ -1,4 +1,4 @@
-import { CanvasTexture, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, SRGBColorSpace, TextureLoader } from 'three'
+import { CanvasTexture, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three'
 import foilUrl from './thermal-blanket.jpg?url'
 
 function paintedTexture(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
@@ -14,63 +14,77 @@ function paintedTexture(width: number, height: number, paint: (ctx: CanvasRender
   return texture
 }
 
+function forEachSolarCell(paint: (x: number, y: number, col: number, row: number) => void) {
+  for (let col = 0; col < 10; col++) {
+    for (let row = 0; row < 8; row++) {
+      const centreGap = row < 4 ? 0 : 34
+      paint(8 + col * 95, 7 + row * 94 + centreGap, col, row)
+    }
+  }
+}
+
 function solarTexture() {
   return paintedTexture(960, 800, ctx => {
-    ctx.fillStyle = '#12151a'
+    ctx.fillStyle = '#3e3933'
     ctx.fillRect(0, 0, 960, 800)
-    const shades = ['#253447', '#1d293b', '#243049', '#222f42', '#283849']
-    for (let col = 0; col < 10; col++) {
-      for (let row = 0; row < 8; row++) {
-        const x = 8 + col * 95
-        const y = 11 + row * 96 + (row >= 4 ? 25 : 0)
-        const cell = ctx.createLinearGradient(x, y, x + 90, y + 86)
-        cell.addColorStop(0, shades[(row + col * 3 + col * row) % shades.length])
-        cell.addColorStop(1, '#121c2c')
-        ctx.fillStyle = cell
-        ctx.beginPath()
-        ctx.roundRect(x, y, 90, 86, 5)
-        ctx.fill()
-        ctx.strokeStyle = '#526177'
-        ctx.lineWidth = 1.1
-        ctx.stroke()
-        ctx.fillStyle = 'rgba(176,189,207,.31)'
-        for (let finger = 9; finger <= 81; finger += 6) ctx.fillRect(x + 3, y + finger, 84, 0.78)
-        ctx.fillStyle = '#7b7f9a'
-        ctx.fillRect(x + 4, y + 4, 1.7, 78)
-        ctx.fillRect(x + 84, y + 4, 1.7, 78)
-        ctx.fillStyle = '#b2a28a'
-        for (const tab of [20, 67]) ctx.fillRect(x + tab, y + 84, 4, 5)
-      }
-    }
-    ctx.fillStyle = '#4d5967'
-    ctx.fillRect(6, 390, 948, 20)
-    ctx.fillStyle = '#657181'
-    ctx.fillRect(6, 391, 948, 1)
-    ctx.fillStyle = '#9f8b66'
-    ctx.fillRect(11, 797, 935, 1.5)
+    const shades = ['#252a30', '#1c2127', '#2a2a2f', '#232631', '#1d252c']
+    forEachSolarCell((x, y, col, row) => {
+      const cell = ctx.createLinearGradient(x, y, x + 90, y + 90)
+      cell.addColorStop(0, shades[(row + col * 3 + col * row) % shades.length])
+      cell.addColorStop(1, '#171b22')
+      ctx.fillStyle = cell
+      ctx.beginPath()
+      ctx.roundRect(x, y, 90, 90, 4)
+      ctx.fill()
+      ctx.strokeStyle = '#585a61'
+      ctx.lineWidth = 1
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(166,169,180,.28)'
+      for (let finger = 9; finger <= 81; finger += 6) ctx.fillRect(x + 3, y + finger, 84, 0.78)
+      const warmContact = (col * 5 + row * 3) % 13 < 2
+      ctx.fillStyle = warmContact ? '#916e5a' : '#66656b'
+      ctx.fillRect(x + 4, y + 4, warmContact ? 3.8 : 1.5, 82)
+      ctx.fillRect(x + 84, y + 4, 1.5, 82)
+      ctx.fillStyle = '#aa9280'
+      for (const tab of [20, 67]) ctx.fillRect(x + tab, y + 86, 4, 8)
+    })
+    ctx.fillStyle = '#64696b'
+    ctx.fillRect(6, 381, 948, 33)
+    ctx.fillStyle = '#3c3e40'
+    ctx.fillRect(6, 413, 948, 2)
   })
 }
 
+// Pack glass coverage in red and local roughness in green. The exposed centre
+// strip and inter-cell substrate then reflect the Sun differently to coverglass.
+function solarFinish() {
+  const finish = paintedTexture(240, 200, ctx => {
+    ctx.scale(0.25, 0.25)
+    ctx.fillStyle = '#08d000'
+    ctx.fillRect(0, 0, 960, 800)
+    ctx.fillStyle = '#fb6800'
+    forEachSolarCell((x, y) => ctx.fillRect(x, y, 90, 90))
+  })
+  finish.colorSpace = NoColorSpace
+  return finish
+}
+
 function radarTexture() {
-  return paintedTexture(768, 480, ctx => {
-    ctx.fillStyle = '#20252b'
-    ctx.fillRect(0, 0, 768, 480)
-    const shades = ['#596268', '#566067', '#505a62', '#546069', '#4b565f', '#535e65']
-    for (let row = 0; row < 8; row++) {
-      for (let column = 0; column < 16; column++) {
-        const x = column * 48
-        const y = row * 60
-        ctx.fillStyle = shades[(row * 7 + column * 3 + row * column) % shades.length]
-        ctx.fillRect(x, y, 47.5, 59.5)
-        ctx.fillStyle = '#1219226b'
-        for (let line = 4; line < 59; line += 6) {
-          for (let point = 3; point < 47; point += 6) {
-            ctx.fillRect(x + point, y + line, 1.5, 1.5)
-          }
-        }
-      }
+  // The Gen4 aperture reads as a single finely patterned metallic surface.
+  // Mip filtering integrates the small repeating pattern at orbital-view distance.
+  const texture = paintedTexture(12, 12, ctx => {
+    ctx.fillStyle = '#41474a'
+    ctx.fillRect(0, 0, 12, 12)
+    for (const [x, y] of [[2, 1], [8, 7]]) {
+      ctx.fillStyle = '#303638'
+      ctx.fillRect(x - 1, y + 1, 4, 3)
+      ctx.fillStyle = '#8b9091'
+      ctx.fillRect(x, y, 2, 3)
     }
   })
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.repeat.set(64, 40)
+  return texture
 }
 
 function machinedSurface() {
@@ -90,11 +104,15 @@ function machinedSurface() {
 export function satelliteMaterials(onTextureReady: () => void) {
   const make = (color: number, roughness: number, metalness: number) => new MeshStandardMaterial({ color, roughness, metalness })
   const solarMap = solarTexture()
+  const solarSurface = solarFinish()
   const solar = new MeshPhysicalMaterial({
-    map: solarMap, roughness: 0.43, metalness: 0.22, clearcoat: 0.74, clearcoatRoughness: 0.23,
+    map: solarMap, roughness: 0.84, roughnessMap: solarSurface, metalness: 0.12,
+    clearcoat: 0.92, clearcoatMap: solarSurface, clearcoatRoughness: 0.16,
   })
   const radarMap = radarTexture()
-  const radar = new MeshStandardMaterial({ map: radarMap, roughness: 0.5, metalness: 0.51 })
+  const radar = new MeshStandardMaterial({
+    map: radarMap, bumpMap: radarMap, bumpScale: 0.0013, roughness: 0.38, metalness: 0.65,
+  })
   const foil = make(0xa38858, 0.36, 0.68)
   const machined = machinedSurface()
   const metal = make(0xa6a7a5, 0.39, 0.75)
@@ -140,6 +158,7 @@ export function satelliteMaterials(onTextureReady: () => void) {
       disposed = true
       blanket.dispose()
       solarMap.dispose()
+      solarSurface.dispose()
       radarMap.dispose()
       machined.dispose()
       for (const material of Object.values(materials)) material.dispose()

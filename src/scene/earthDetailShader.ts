@@ -1,6 +1,7 @@
 export const earthDetailShader = /* glsl */ `
 uniform sampler2D earthDayTiles[8];
 uniform float earthDayTileWeights[8];
+uniform float earthTileAnisotropy;
 
 const float earthTileCore = 2048.0;
 const float earthTileGutter = 4.0;
@@ -25,14 +26,13 @@ ivec3 earthTileNeighbors(int row, int column, vec2 local) {
   return ivec3(row * 4 + neighborColumn, neighborRow * 4 + column, neighborRow * 4 + neighborColumn);
 }
 
-float coherentTileWeight(int tile, ivec3 neighbors, vec2 local, vec2 width) {
+float coherentTileWeight(int tile, ivec3 neighbors, vec2 inside) {
   float current = earthDayTileWeights[tile];
   // Neighbors use identical edge and corner weights even when their loads finish at
   // different times. This makes the transition to the globe-wide texture continuous.
   float sharedX = min(current, earthDayTileWeights[neighbors.x]);
   float sharedY = min(current, earthDayTileWeights[neighbors.y]);
   float sharedCorner = min(min(sharedX, sharedY), earthDayTileWeights[neighbors.z]);
-  vec2 inside = smoothstep(vec2(0.0), width, min(local, 1.0 - local));
   return mix(mix(sharedCorner, sharedY, inside.x), mix(sharedX, current, inside.x), inside.y);
 }
 
@@ -79,15 +79,23 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
 
   vec2 localDx = uvDx * earthTileGrid;
   vec2 localDy = uvDy * earthTileGrid;
-  float footprint = max(length(localDx), length(localDy)) * earthTileCore;
-  // The global mips cover large footprints across real boundaries at grazing angles.
+  // Singular values of the UV Jacobian give the ellipse axes in texels per pixel.
+  vec2 perpendicularDy = vec2(localDy.y, -localDy.x);
+  float sumLength = length(localDx + perpendicularDy);
+  float differenceLength = length(localDx - perpendicularDy);
+  float major = 0.5 * earthTileCore * (sumLength + differenceLength);
+  float minor = 0.5 * earthTileCore * abs(sumLength - differenceLength);
+  // Within the sampler's available anisotropy, a long footprint can retain detail
+  // across its narrow axis until it approaches the four-texel tile gutter.
+  vec2 local = inGrid - vec2(cell);
+  vec2 width = max(vec2(8.0 / earthTileCore), 2.0 * (abs(localDx) + abs(localDy)));
+  vec2 inside = smoothstep(vec2(0.0), width, min(local, 1.0 - local));
+  float footprint = mix(major, max(minor, major / earthTileAnisotropy), min(inside.x, inside.y));
   float fine = 1.0 - smoothstep(3.0, 8.0, footprint);
   if (fine <= 0.0) return textureGrad(earthMap, uv, uvDx, uvDy).rgb;
 
-  vec2 local = inGrid - vec2(cell);
-  vec2 width = max(vec2(8.0 / earthTileCore), 2.0 * max(abs(localDx), abs(localDy)));
   ivec3 neighbors = earthTileNeighbors(row, cell.x, local);
-  blend = coherentTileWeight(tile, neighbors, local, width) * fine;
+  blend = coherentTileWeight(tile, neighbors, inside) * fine;
   if (blend <= 0.0) return textureGrad(earthMap, uv, uvDx, uvDy).rgb;
   vec3 detail = sampleCoherentEarthTile(tile, neighbors, local, localDx, localDy);
   if (blend >= 1.0) return detail;

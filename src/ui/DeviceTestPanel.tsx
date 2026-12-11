@@ -6,23 +6,42 @@ import { armDeviceMeasurement } from './deviceMeasurement.ts'
 import type { DeviceMeasurementResult } from './deviceMeasurement.ts'
 import { saveJson } from './download.ts'
 
-function captureLoad() {
+function transferTotals(entries: PerformanceResourceTiming[]) {
+  const bytes = entries.reduce((sum, entry) => sum + (entry.transferSize ?? 0), 0)
+  return {
+    transferredBytes: bytes || null,
+    entriesWithoutTransferSize: entries.filter(entry => !entry.transferSize).length,
+    resourceCount: entries.length,
+  }
+}
+
+function captureLoad(canvas: HTMLCanvasElement) {
+  const sampledAt = performance.now()
   const entries = [
     ...performance.getEntriesByType('navigation'),
     ...performance.getEntriesByType('resource'),
   ] as PerformanceResourceTiming[]
-  const local = entries.filter(entry => new URL(entry.name, location.href).origin === location.origin)
-  const transferred = local.reduce((sum, entry) => sum + (entry.transferSize ?? 0), 0)
+  const local = entries.filter(entry => new URL(entry.name, location.href).origin === location.origin
+    && entry.responseEnd > 0 && entry.responseEnd <= sampledAt)
+  const totals = transferTotals(local)
+  const firstFrameAt = Number(canvas.dataset.earthBaseReadyAt)
+  // Only completed responses have byte counts in Resource Timing.
+  const firstRenderedEarth = firstFrameAt > 0 && firstFrameAt <= sampledAt
+    ? { atMs: firstFrameAt, ...transferTotals(local.filter(entry => entry.responseEnd <= firstFrameAt)) }
+    : null
+  const refinement = canvas.dataset.earthRefinement ?? 'loading'
   const renderer = local.find(entry => /\/assets\/renderer-[^/]+\.js$/.test(entry.name))
   const readyAssets = renderer && local.some(entry => /\/assets\/thermal-blanket-/.test(entry.name))
     && local.some(entry => /\/media\/orbit-dawn\.jpg$/.test(entry.name))
     && local.some(entry => /\/media\/earth-blue-marble\.webp$/.test(entry.name))
   return {
-    transferredBytes: transferred || null,
-    entriesWithoutTransferSize: local.filter(entry => !entry.transferSize).length,
-    resourceCount: local.length,
-    initialAssetsLoaded: Boolean(readyAssets),
+    ...totals,
+    initialAssetsLoaded: Boolean(firstRenderedEarth && readyAssets && refinement === 'ready' && document.fonts.status === 'loaded'),
     rendererAsset: renderer ? new URL(renderer.name).pathname.split('/').at(-1) : null,
+    loadStages: {
+      firstRenderedEarth,
+      atDragStart: { sampledAtMs: sampledAt, refinement, detailTiles: Number(canvas.dataset.earthDetailTiles ?? 0), ...totals },
+    },
   }
 }
 
@@ -32,6 +51,7 @@ function captureEnvironment(stage: HTMLElement, canvas: HTMLCanvasElement) {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     canvas: { width: canvas.width, height: canvas.height },
     pixelRatio: window.devicePixelRatio,
+    antialias: canvas.getContext('webgl2')?.getContextAttributes()?.antialias ?? null,
     view: 'exterior',
     quality: stage.dataset.quality ?? 'auto',
     backgroundPlaying: stage.querySelector<HTMLElement>('.sky')?.dataset.playing === 'true',
@@ -80,8 +100,8 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
       evidence = {
         version: 1,
         measuredAt: new Date().toISOString(),
+        initialLoad: captureLoad(canvas),
         environment: captureEnvironment(surface, canvas),
-        initialLoad: captureLoad(),
       }
       setRun({ status: 'running' })
     }, outcome => {

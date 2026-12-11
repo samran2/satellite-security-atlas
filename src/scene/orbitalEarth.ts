@@ -11,7 +11,7 @@ import { createEarthDetailTiles } from './earthDetailTiles.ts'
 import { orbitalEphemeris, siderealGreenwichRadians } from './orbitalEphemeris.ts'
 
 type StarlinkOverlay = ReturnType<typeof import('./starlinkOverlay.ts').createStarlinkOverlay>
-interface OrbitalEarthOptions { event?: 'starlink' }
+interface OrbitalEarthOptions { event?: 'starlink'; maxAnisotropy?: number }
 
 const turn = Math.PI * 2
 const earthRotationRate = turn / 86_164.0905 // One sidereal day, in seconds.
@@ -41,6 +41,8 @@ varying vec2 screen;
 uniform sampler2D earthMap;
 uniform sampler2D nightLights;
 uniform bool nightLightsReady;
+uniform sampler2D waterMask;
+uniform bool waterMaskReady;
 uniform vec3 origin, forwardRay, rightRay, upRay, sunlight;
 uniform float aspect, halfFrustum, greenwich;
 
@@ -118,9 +120,12 @@ export function createOrbitalEarth(
   const uniforms = {
     ...celestial.uniforms,
     ...detail.uniforms,
+    earthTileAnisotropy: { value: Math.min(4, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
     nightLights: { value: null as Texture | null },
     nightLightsReady: { value: false },
+    waterMask: { value: null as Texture | null },
+    waterMaskReady: { value: false },
     origin: { value: new Vector3() },
     forwardRay: { value: new Vector3() },
     rightRay: { value: new Vector3() },
@@ -170,30 +175,65 @@ export function createOrbitalEarth(
   }
 
   const textureLoader = new TextureLoader()
-  let nightTexture: Texture | undefined
-  const texture = textureLoader.load(`${import.meta.env.BASE_URL}media/earth-blue-marble.webp`, map => {
-    if (disposed) return
-    material.uniforms.earthMap.value = map
+  const media = `${import.meta.env.BASE_URL}media/`
+  let fullMapState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle'
+  let refinementStarted = false
+  let masksPending = 0
+  let maskFailed = false
+
+  function displayDayMap(map: Texture) {
+    if (disposed) { map.dispose(); return }
+    map.colorSpace = SRGBColorSpace
+    map.wrapS = RepeatWrapping
+    map.anisotropy = 4
+    uniforms.earthMap.value?.dispose()
+    uniforms.earthMap.value = map
     mapReady = true
     synchronizeReadiness()
-    nightTexture = textureLoader.load(`${import.meta.env.BASE_URL}media/earth-night-lights.webp`, lights => {
+  }
+
+  function loadFullMap() {
+    if (disposed || fullMapState !== 'idle') return
+    fullMapState = 'loading'
+    void textureLoader.loadAsync(media + 'earth-blue-marble.webp').then(map => {
+      fullMapState = 'ready'
+      displayDayMap(map)
+    }, () => {
       if (disposed) return
-      uniforms.nightLights.value = lights
-      uniforms.nightLightsReady.value = true
+      fullMapState = 'failed'
+      if (!mapReady) archiveFailed = options.event === 'starlink'
       invalidate()
-    }, undefined, () => { /* An unlit night side works without the optional map. */ })
-    nightTexture.colorSpace = NoColorSpace
-    nightTexture.wrapS = RepeatWrapping
-    nightTexture.anisotropy = 2
-  }, undefined, () => {
-    // Keep the existing static CSS image available if the map cannot be loaded.
-    if (disposed) return
-    archiveFailed = options.event === 'starlink'
+    })
+  }
+
+  void textureLoader.loadAsync(media + 'earth-preview.webp').then(displayDayMap, loadFullMap)
+
+  async function loadMask(file: string, sampler: { value: Texture | null }, available: { value: boolean }) {
+    masksPending++
+    try {
+      const mask = await textureLoader.loadAsync(media + file)
+      if (disposed) { mask.dispose(); return }
+      mask.colorSpace = NoColorSpace
+      mask.wrapS = RepeatWrapping
+      mask.anisotropy = 2
+      sampler.value = mask
+      available.value = true
+    } catch {
+      maskFailed = true
+    } finally {
+      masksPending--
+      if (!disposed) invalidate()
+    }
+  }
+
+  function refineAfterFirstFrame() {
+    if (!ready || refinementStarted) return
+    refinementStarted = true
+    loadFullMap()
+    void loadMask('earth-night-lights.webp', uniforms.nightLights, uniforms.nightLightsReady)
+    void loadMask('earth-water-mask.webp', uniforms.waterMask, uniforms.waterMaskReady)
     invalidate()
-  })
-  texture.colorSpace = SRGBColorSpace
-  texture.wrapS = RepeatWrapping
-  texture.anisotropy = 4
+  }
   document.addEventListener('visibilitychange', synchronizeClock)
 
   if (options.event === 'starlink') {
@@ -222,6 +262,12 @@ export function createOrbitalEarth(
     get elapsedSeconds() { return displayedSeconds },
     get epoch() { return new Date(epochMs) },
     get ready() { return ready },
+    get refinement() {
+      if (fullMapState === 'failed' && !mapReady) return 'degraded'
+      if (!refinementStarted || fullMapState === 'loading' || masksPending > 0 || detail.loading) return 'loading'
+      return fullMapState === 'failed' || maskFailed || detail.degraded ? 'degraded' : 'ready'
+    },
+    refineAfterFirstFrame,
     get detailTiles() { return detail.count },
     get detailTransitioning() { return detail.transitioning },
     get eventInfo() { return ready ? archive?.info ?? null : null },
@@ -286,7 +332,7 @@ export function createOrbitalEarth(
       uniforms.pixelAngle.value = 2 * vertical / viewportHeight
       uniforms.greenwich.value = (startingGreenwich + earthRotationRate * elapsed) % turn
       const horizontal = vertical * uniforms.aspect.value
-      detail.update({
+      if (refinementStarted) detail.update({
         origin: uniforms.origin.value, forward, right, up, horizontal, vertical,
         greenwich: uniforms.greenwich.value, now,
       })
@@ -304,8 +350,9 @@ export function createOrbitalEarth(
       archive?.dispose()
       detail.dispose()
       mesh.removeFromParent()
-      texture.dispose()
-      nightTexture?.dispose()
+      uniforms.earthMap.value?.dispose()
+      uniforms.nightLights.value?.dispose()
+      uniforms.waterMask.value?.dispose()
       material.dispose()
       geometry.dispose()
     },

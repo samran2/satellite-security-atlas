@@ -85,7 +85,10 @@ export class AtlasRenderer {
     this.lighting = lightSatellite(this.scene)
     this.skyAim = host.querySelector('[data-sky-aim]')
     this.skyAimLabel = host.querySelector('[data-sky-aim-label]')
-    this.earth = createOrbitalEarth(this.scene, this.invalidate, homeDirection, { event: starlinkReplay ? 'starlink' : undefined })
+    this.earth = createOrbitalEarth(this.scene, this.invalidate, homeDirection, {
+      event: starlinkReplay ? 'starlink' : undefined,
+      maxAnisotropy: this.renderer.capabilities.getMaxAnisotropy(),
+    })
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.minDistance = 1.65
     this.controls.maxDistance = 31
@@ -442,8 +445,15 @@ export class AtlasRenderer {
     if (!this.skyTarget) this.updateLabels()
     if (this.compass) this.compass.style.transform = `rotate(${Math.round(-this.controls.getAzimuthalAngle() * 180 / Math.PI)}deg)`
     this.renderer.render(this.scene, this.camera)
+    if (this.earth.ready && !this.canvas.dataset.earthBaseReadyAt) {
+      this.canvas.dataset.earthBaseReadyAt = String(performance.now())
+    } else if (!this.earth.ready && this.canvas.dataset.earthBaseReadyAt) {
+      delete this.canvas.dataset.earthBaseReadyAt
+    }
+    this.earth.refineAfterFirstFrame()
     this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : 'idle'
     this.canvas.dataset.earthState = this.earth.ready ? 'ready' : 'fallback'
+    this.canvas.dataset.earthRefinement = this.earth.refinement
     this.canvas.dataset.earthDetailTiles = String(this.earth.detailTiles)
     this.canvas.dataset.orbitSeconds = this.earth.elapsedSeconds.toFixed(3)
     this.canvas.dataset.frameCount = String(++this.rendered)

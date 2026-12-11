@@ -1,0 +1,237 @@
+{
+  "version": 2,
+  "recordedAt": "2026-12-11T23:42:36.006Z",
+  "browser": "Chromium 158.0.8127.108 (headless)",
+  "host": {
+    "os": "darwin",
+    "arch": "arm64",
+    "chip": "Apple M3",
+    "memoryGiB": 8
+  },
+  "cases": [
+    {
+      "label": "Paikallinen työpöytäselain",
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "quality": "auto",
+      "durationMs": 10000,
+      "measuredView": "Echo-01 · Ulkopinta",
+      "targetFps": 45,
+      "medianFps": 59.9,
+      "frameP95Ms": 16.7,
+      "dragP95Ms": 10.1,
+      "renderedFramesObserved": 598,
+      "callsP95": 42,
+      "trianglesP95": 16650,
+      "transferredBytes": 2975470,
+      "decodedBytes": 3931153,
+      "requests": 15,
+      "entriesWithoutTransferSize": 0,
+      "loadStages": {
+        "firstRenderedEarth": {
+          "atMs": 276.20000000298023,
+          "transferredBytes": 979236,
+          "decodedBytes": 1936119,
+          "requests": 11,
+          "entriesWithoutTransferSize": 0
+        },
+        "settledHome": {
+          "sampledAtMs": 589.7999999970198,
+          "refinement": "ready",
+          "detailTiles": 1,
+          "transferredBytes": 2975470,
+          "decodedBytes": 3931153,
+          "requests": 15,
+          "entriesWithoutTransferSize": 0
+        }
+      },
+      "resources": [
+        {
+          "path": "/",
+          "responseEndMs": 1.8999999985098839,
+          "transferredBytes": 942
+        },
+        {
+          "path": "/assets/index-CL1CM7Iy.css",
+          "responseEndMs": 13.399999998509884,
+          "transferredBytes": 9177
+        },
+        {
+          "path": "/assets/index-B5NdcKgp.js",
+          "responseEndMs": 24,
+          "transferredBytes": 184009
+        },
+        {
+          "path": "/media/orbit-dawn.jpg",
+          "responseEndMs": 70.60000000149012,
+          "transferredBytes": 184240
+        },
+        {
+          "path": "/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2",
+          "responseEndMs": 88.70000000298023,
+          "transferredBytes": 14948
+        },
+        {
+          "path": "/assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+          "responseEndMs": 88.70000000298023,
+          "transferredBytes": 48556
+        },
+        {
+          "path": "/favicon.ico",
+          "responseEndMs": 90.5,
+          "transferredBytes": 300
+        },
+        {
+          "path": "/assets/astronomy-DBO4EzqE.js",
+          "responseEndMs": 92.60000000149012,
+          "transferredBytes": 22865
+        },
+        {
+          "path": "/assets/renderer-CWKxVRRU.js",
+          "responseEndMs": 102.70000000298023,
+          "transferredBytes": 167612
+        },
+        {
+          "path": "/assets/thermal-blanket-BqeM26gs.jpg",
+          "responseEndMs": 182.70000000298023,
+          "transferredBytes": 240937
+        },
+        {
+          "path": "/media/earth-preview.webp",
+          "responseEndMs": 182.70000000298023,
+          "transferredBytes": 105650
+        },
+        {
+          "path": "/media/earth-night-lights.webp",
+          "responseEndMs": 278.5,
+          "transferredBytes": 47190
+        },
+        {
+          "path": "/media/earth-water-mask.webp",
+          "responseEndMs": 278.6000000014901,
+          "transferredBytes": 46090
+        },
+        {
+          "path": "/media/earth-detail-0-3.webp",
+          "responseEndMs": 280.29999999701977,
+          "transferredBytes": 539644
+        },
+        {
+          "path": "/media/earth-blue-marble.webp",
+          "responseEndMs": 280.70000000298023,
+          "transferredBytes": 1363310
+        }
+      ],
+      "antialias": true,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+    },
+    {
+      "label": "Mobiiliemulaatio",
+      "width": 390,
+      "height": 844,
+      "dpr": 2,
+      "quality": "light",
+      "durationMs": 10000,
+      "measuredView": "Echo-01 · Ulkopinta",
+      "targetFps": 30,
+      "medianFps": 59.9,
+      "frameP95Ms": 16.7,
+      "dragP95Ms": 27.2,
+      "renderedFramesObserved": 597,
+      "callsP95": 42,
+      "trianglesP95": 16650,
+      "transferredBytes": 2435526,
+      "decodedBytes": 3391809,
+      "requests": 13,
+      "entriesWithoutTransferSize": 0,
+      "loadStages": {
+        "firstRenderedEarth": {
+          "atMs": 229.89999999850988,
+          "transferredBytes": 978936,
+          "decodedBytes": 1936119,
+          "requests": 10,
+          "entriesWithoutTransferSize": 0
+        },
+        "settledHome": {
+          "sampledAtMs": 395.6000000014901,
+          "refinement": "ready",
+          "detailTiles": 0,
+          "transferredBytes": 2435526,
+          "decodedBytes": 3391809,
+          "requests": 13,
+          "entriesWithoutTransferSize": 0
+        }
+      },
+      "resources": [
+        {
+          "path": "/",
+          "responseEndMs": 3.600000001490116,
+          "transferredBytes": 942
+        },
+        {
+          "path": "/assets/index-CL1CM7Iy.css",
+          "responseEndMs": 12.399999998509884,
+          "transferredBytes": 9177
+        },
+        {
+          "path": "/assets/index-B5NdcKgp.js",
+          "responseEndMs": 22,
+          "transferredBytes": 184009
+        },
+        {
+          "path": "/media/orbit-dawn.jpg",
+          "responseEndMs": 71.60000000149012,
+          "transferredBytes": 184240
+        },
+        {
+          "path": "/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2",
+          "responseEndMs": 89.60000000149012,
+          "transferredBytes": 14948
+        },
+        {
+          "path": "/assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+          "responseEndMs": 90.10000000149012,
+          "transferredBytes": 48556
+        },
+        {
+          "path": "/assets/astronomy-DBO4EzqE.js",
+          "responseEndMs": 93,
+          "transferredBytes": 22865
+        },
+        {
+          "path": "/assets/renderer-CWKxVRRU.js",
+          "responseEndMs": 104.79999999701977,
+          "transferredBytes": 167612
+        },
+        {
+          "path": "/media/earth-preview.webp",
+          "responseEndMs": 156.89999999850988,
+          "transferredBytes": 105650
+        },
+        {
+          "path": "/assets/thermal-blanket-BqeM26gs.jpg",
+          "responseEndMs": 157,
+          "transferredBytes": 240937
+        },
+        {
+          "path": "/media/earth-night-lights.webp",
+          "responseEndMs": 233.29999999701977,
+          "transferredBytes": 47190
+        },
+        {
+          "path": "/media/earth-water-mask.webp",
+          "responseEndMs": 233.60000000149012,
+          "transferredBytes": 46090
+        },
+        {
+          "path": "/media/earth-blue-marble.webp",
+          "responseEndMs": 234.79999999701977,
+          "transferredBytes": 1363310
+        }
+      ],
+      "antialias": false,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+    }
+  ]
+}

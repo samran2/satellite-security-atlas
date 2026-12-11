@@ -76,6 +76,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
   let enabled = false
   let disposed = false
   let transitioning = false
+  let visibleTileFailed = false
 
   function release(id: number) {
     textures[id]?.dispose()
@@ -112,7 +113,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
         if (!disposed && enabled) invalidate()
       }, () => {
         pending.delete(id)
-        failed.add(id)
+        if (requestedGeneration === generation && !disposed) failed.add(id)
         if (!disposed && enabled) invalidate()
       })
     }
@@ -123,6 +124,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
     wanted.clear()
     for (const id of resident) release(id)
     transitioning = false
+    visibleTileFailed = false
   }
 
   return {
@@ -132,6 +134,8 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
     },
     get count() { return resident.size },
     get transitioning() { return transitioning },
+    get loading() { return enabled && (transitioning || [...wanted].some(id => !resident.has(id))) },
+    get degraded() { return visibleTileFailed },
     setEnabled(next: boolean) {
       if (disposed || enabled === next) return
       enabled = next
@@ -141,6 +145,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
     update(frame: EarthDetailFrame) {
       if (!enabled || disposed) return
       const coverage = visibleCoverage(frame)
+      visibleTileFailed = [...failed].some(id => coverage[id] > 0)
       const priority = (id: number) => coverage[id] + (resident.has(id) || pending.has(id) ? 2 : 0)
       wanted = new Set([...coverage.keys()]
         .filter(id => coverage[id] > 0 && !failed.has(id))

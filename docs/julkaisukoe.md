@@ -20,6 +20,19 @@ Tiekarttapäivitykselle ajettiin kahdeksan yksikkötestiä ja 19 Chromium-selain
 
 ## Suorituskyky
 
+### Tarkentuva Maa ja Echo-01:n paneelipinnat
+
+Mittaus tehtiin 12.12.2026 Suomen aikaa Apple M3 -Macilla (8 Gt) paikallisesta tuotantokäännöksestä. Molemmat näkymät avattiin puhtaaseen Chromium 158 -istuntoon valmiiksi valitulla laatutasolla. Ensipiirto laskee siihen mennessä valmistuneiden vastausten siirtotavut. Tarkentunut näkymä sisältää lisäksi 4K-kartan, yövalot, merialuemaskin ja aloituskulmasta näkyvät laatutilan mukaiset 8K-palat. Kameraveto kesti kymmenen sekuntia kummassakin näkymässä. [Raakamittaus](suorituskyky-ultra-hq.json)
+
+| Näkymä | Maan ensipiirto | Tarkentunut aloitusnäkymä | 8K-paloja | Mediaani | p95-kehys / p95-vetoviive |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Työpöytä 1440 × 900 · Automatic | 979 236 B | 2 975 470 B | 1 | 59,9 fps | 16,7 ms / 10,1 ms |
+| Puhelinemulaatio 390 × 844 · Light | 978 936 B | 2 435 526 B | 0 | 59,9 fps | 16,7 ms / 27,2 ms |
+
+Luvut koskevat mitattua aloituskulmaa. M1-Macin, toimistokannettavan ja fyysisen iPhonen hyväksymiskokeet ovat avoinna.
+
+### Aiempi mittaus
+
 `scripts/benchmark.mjs` mittaa 10 sekunnin kameravedon tuotantokäännöksessä. Raportti sisältää renderöityjen kehysten mediaanin, p95-kehysajan, vedon tapahtumasta renderöinnin palautumiseen kuluvan p95-ajan, p95-piirtokutsut ja kolmioiden määrän. Alkulatauksen tavut saadaan selaimen Resource Timing -merkinnöistä puhtaassa kontekstissa. Ensimmäisen näkymän siirtobudjetti on 5 MiB. [Raakamittaus](suorituskyky.json)
 
 | Mittausympäristö | Tulos |

@@ -32,26 +32,56 @@ async function measure(browser, config) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, isMobile: mobile, hasTouch: mobile, baseURL: url })
   try {
     const page = await context.newPage()
-    await page.goto('/')
-    await page.locator('.stage[data-render-state="ready"]').waitFor()
+    page.setDefaultTimeout(30_000)
+    // Choose the preset at navigation so context attributes, including antialiasing, match a cold start.
+    const startup = new URL('/', url)
+    startup.searchParams.set('lang', 'fi')
+    if (quality !== 'auto') startup.searchParams.set('quality', quality)
+    await page.goto(startup.href, { waitUntil: 'domcontentloaded' })
+    await page.locator(`.stage[data-render-state="ready"][data-quality="${quality}"]`).waitFor()
     const missionName = await page.locator('.stage h1').innerText()
-    await page.getByRole('combobox', { name: 'Renderöinnin laatu' }).selectOption(quality)
     await page.getByRole('button', { name: 'Sulje opaste' }).click()
-    await page.locator('.stage canvas[data-earth-state="ready"]').waitFor()
-    const details = await page.evaluate(async () => {
-      await document.fonts.ready
-      const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
-      const resources = entries.filter(entry => entry.name.startsWith(location.origin))
-      const context = document.querySelector('canvas')?.getContext('webgl2')
+    await page.evaluate(async () => { await document.fonts.ready })
+    const canvas = page.locator('.stage canvas[data-earth-state="ready"][data-earth-base-ready-at]:is([data-earth-refinement="ready"], [data-earth-refinement="degraded"])')
+    const details = await canvas.evaluate(surface => {
+      const baseReadyAt = Number(surface.dataset.earthBaseReadyAt)
+      const sampledAt = performance.now()
+      if (!Number.isFinite(baseReadyAt) || baseReadyAt <= 0 || baseReadyAt > sampledAt) {
+        throw new Error('Maapallon ensipiirron aikaleima puuttuu.')
+      }
+      const resources = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+        .filter(entry => new URL(entry.name).origin === location.origin && entry.responseEnd > 0)
+        .sort((a, b) => a.responseEnd - b.responseEnd)
+      function totals(entries) {
+        return {
+          transferredBytes: entries.reduce((sum, entry) => sum + entry.transferSize, 0),
+          decodedBytes: entries.reduce((sum, entry) => sum + entry.decodedBodySize, 0),
+          requests: entries.length,
+          entriesWithoutTransferSize: entries.filter(entry => !entry.transferSize).length,
+        }
+      }
+      const refined = totals(resources)
+      const context = surface.getContext('webgl2')
       const info = context?.getExtension('WEBGL_debug_renderer_info')
       return {
-        transferredBytes: resources.reduce((sum, entry) => sum + (entry.transferSize ?? 0), 0),
-        decodedBytes: resources.reduce((sum, entry) => sum + (entry.decodedBodySize ?? 0), 0),
-        requests: resources.length,
+        ...refined,
+        loadStages: {
+          firstRenderedEarth: { atMs: baseReadyAt, ...totals(resources.filter(entry => entry.responseEnd <= baseReadyAt)) },
+          settledHome: {
+            sampledAtMs: sampledAt, refinement: surface.dataset.earthRefinement,
+            detailTiles: Number(surface.dataset.earthDetailTiles), ...refined,
+          },
+        },
+        resources: resources.map(entry => ({
+          path: new URL(entry.name).pathname,
+          responseEndMs: entry.responseEnd,
+          transferredBytes: entry.transferSize,
+        })),
+        antialias: context?.getContextAttributes()?.antialias ?? null,
         gpu: info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'Ei tiedossa',
       }
     })
-    const bounds = await page.locator('canvas').boundingBox()
+    const bounds = await page.locator('.stage canvas').boundingBox()
     const cdp = mobile ? await context.newCDPSession(page) : undefined
     const startX = bounds.x + bounds.width * 0.62
     const startY = bounds.y + bounds.height * 0.43
@@ -116,6 +146,7 @@ try {
   await waitForPreview()
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROME_CHANNEL, args: ['--enable-webgl', '--enable-unsafe-swiftshader'] })
   const result = {
+    version: 2,
     recordedAt: new Date().toISOString(), browser: `Chromium ${browser.version()} (headless)`,
     host: { os: os.platform(), arch: os.arch(), chip: os.cpus()[0]?.model, memoryGiB: round(os.totalmem() / 2 ** 30) },
     cases: [],

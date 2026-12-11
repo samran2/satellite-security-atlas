@@ -12,6 +12,7 @@ test('English production build serves the 3D view and deep links at the Pages pa
   })
   const earthMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
   const nightLights = page.waitForResponse(response => response.url().endsWith('/media/earth-night-lights.webp'))
+  const waterMask = page.waitForResponse('**/media/earth-water-mask.webp')
   await page.goto('./')
   const landing = new URL(page.url())
   expect(landing.pathname).toBe('/satellite-security-atlas/')
@@ -33,6 +34,7 @@ test('English production build serves the 3D view and deep links at the Pages pa
   const canvas = stage.locator('canvas')
   const orbitTime = () => canvas.evaluate(surface => Number(surface.getAttribute('data-orbit-seconds')))
   await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
   const map = await earthMap
   expect(map.ok()).toBe(true)
   expect(map.url()).toBe(new URL('media/earth-blue-marble.webp', landing).href)
@@ -41,6 +43,11 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(lights.url()).toBe(new URL('media/earth-night-lights.webp', landing).href)
   expect(lights.headers()['content-type']).toMatch(/^image\/webp\b/)
   expect(await lights.finished()).toBeNull()
+  const water = await waterMask
+  expect(water.ok()).toBe(true)
+  expect(water.url()).toBe(new URL('media/earth-water-mask.webp', landing).href)
+  expect(water.headers()['content-type']).toMatch(/^image\/webp\b/)
+  expect(await water.finished()).toBeNull()
   await expect(canvas).toHaveAttribute('data-orbit-seconds', /^\d/)
   await expect(sky).toHaveAttribute('data-playing', 'true')
   await stage.getByRole('button', { name: 'Pause background motion', exact: true }).click()
@@ -82,6 +89,7 @@ test('the Pages day map and sky clock work when the night mask is missing', asyn
   const frameCount = () => canvas.evaluate(surface => Number(surface.getAttribute('data-frame-count')))
   await expect(stage).toHaveAttribute('data-render-state', 'ready')
   await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'degraded')
   await expect.poll(orbitTime).toBeGreaterThan(0)
 
   const solarButton = stage.getByRole('button', { name: 'Solar system', exact: true })
@@ -112,11 +120,78 @@ test('the Pages day map and sky clock work when the night mask is missing', asyn
   expect(errors).toEqual([])
 })
 
-test('the Pages atlas shows its static Earth background if the day map is missing', async ({ page }) => {
+test('a missing ocean mask keeps the daylit Earth in motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.route('**/media/earth-water-mask.webp', route => route.fulfill({ status: 404 }))
+  const missingWater = page.waitForResponse('**/media/earth-water-mask.webp')
+  const dayMap = page.waitForResponse('**/media/earth-blue-marble.webp')
+  await page.goto('./')
+  expect((await missingWater).status()).toBe(404)
+  expect((await dayMap).ok()).toBe(true)
+  const canvas = page.locator('.stage canvas')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'degraded')
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  const orbitTime = () => canvas.evaluate(surface => Number(surface.getAttribute('data-orbit-seconds')))
+  const start = await orbitTime()
+  await expect.poll(orbitTime).toBeGreaterThan(start)
+})
+
+test('Earth orbits on the preview while the 4K map is pending and after a download failure', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let releaseMap!: () => void
+  const heldMap = new Promise<void>(resolve => { releaseMap = resolve })
+  await page.route('**/media/earth-blue-marble.webp', async route => {
+    await heldMap
+    await route.fulfill({ status: 404 })
+  })
+  try {
+    const previewResponse = page.waitForResponse('**/media/earth-preview.webp')
+    const requestedMap = page.waitForRequest('**/media/earth-blue-marble.webp')
+    const nightResponse = page.waitForResponse('**/media/earth-night-lights.webp')
+    await page.goto('?quality=light', { waitUntil: 'domcontentloaded' })
+    const preview = await previewResponse
+    expect(preview.url()).toBe(new URL('media/earth-preview.webp', page.url()).href)
+    expect(preview.ok()).toBe(true)
+    expect(preview.headers()['content-type']).toMatch(/^image\/webp\b/)
+    await requestedMap
+    expect((await nightResponse).ok()).toBe(true)
+    const canvas = page.locator('.stage canvas')
+    const orbitTime = () => canvas.evaluate(surface => Number(surface.getAttribute('data-orbit-seconds')))
+    await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    await expect(canvas).toHaveAttribute('data-earth-refinement', 'loading')
+    await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+    await expect.poll(orbitTime).toBeGreaterThan(0)
+
+    const missingMap = page.waitForResponse('**/media/earth-blue-marble.webp')
+    releaseMap()
+    expect((await missingMap).status()).toBe(404)
+    await expect(canvas).toHaveAttribute('data-earth-refinement', 'degraded')
+    await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+    const afterFailure = await orbitTime()
+    await expect.poll(orbitTime).toBeGreaterThan(afterFailure)
+  } finally { releaseMap() }
+})
+
+test('a missing preview recovers to the 4K Earth at the Pages path', async ({ page }) => {
+  await page.route('**/media/earth-preview.webp', route => route.fulfill({ status: 404 }))
+  const missingPreview = page.waitForResponse('**/media/earth-preview.webp')
+  const dayMap = page.waitForResponse('**/media/earth-blue-marble.webp')
+  await page.goto('?quality=light')
+  expect((await missingPreview).status()).toBe(404)
+  expect((await dayMap).ok()).toBe(true)
+  const canvas = page.locator('.stage canvas')
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
+})
+
+test('the Pages atlas shows its static Earth background if both day maps are missing', async ({ page }) => {
+  await page.route('**/media/earth-preview.webp', route => route.fulfill({ status: 404 }))
   await page.route('**/media/earth-blue-marble.webp', route => route.fulfill({ status: 404 }))
+  const missingPreview = page.waitForResponse('**/media/earth-preview.webp')
   const missingMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
   const fallbackImage = page.waitForResponse(response => response.url().endsWith('/media/orbit-dawn.jpg'))
   await page.goto('./')
+  expect((await missingPreview).status()).toBe(404)
   expect((await missingMap).status()).toBe(404)
   const fallback = await fallbackImage
   expect(fallback.ok()).toBe(true)
@@ -157,6 +232,7 @@ test('desktop Automatic loads a visible subset of the 8K Earth tiles at the Page
     await expect(quality).toHaveValue('auto')
     await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
     await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+    await expect(canvas).toHaveAttribute('data-earth-refinement', 'loading')
     await expect(stage.locator('.sky')).toHaveAttribute('data-playing', 'false')
     const paused = await canvas.getAttribute('data-orbit-seconds') ?? ''
 
@@ -167,6 +243,7 @@ test('desktop Automatic loads a visible subset of the 8K Earth tiles at the Page
     expect(tile.headers()['content-type']).toMatch(/^image\/webp\b/)
     expect(await tile.finished()).toBeNull()
     await expect(canvas).toHaveAttribute('data-earth-detail-tiles', /^[1-9]\d*$/)
+    await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
     await page.waitForLoadState('networkidle')
     expect([...requested].every(path => shipped.has(path))).toBe(true)
     expect(requested.size).toBeLessThan(shipped.size)
@@ -222,6 +299,7 @@ test.describe('Earth detail on a phone', () => {
     await expect(stage).toHaveAttribute('data-render-state', 'ready')
     await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
     await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+    await expect(canvas).toHaveAttribute('data-earth-refinement', 'degraded')
   })
 
   test('the Ultra HQ link loads detail on a phone and retains the quality after reload', async ({ page }) => {
