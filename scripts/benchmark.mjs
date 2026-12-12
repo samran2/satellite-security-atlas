@@ -42,8 +42,11 @@ async function measure(browser, config) {
     const missionName = await page.locator('.stage h1').innerText()
     await page.getByRole('button', { name: 'Sulje opaste' }).click()
     await page.evaluate(async () => { await document.fonts.ready })
-    const canvas = page.locator('.stage canvas[data-earth-state="ready"][data-earth-base-ready-at]:is([data-earth-refinement="ready"], [data-earth-refinement="degraded"])')
+    const canvas = page.locator('.stage canvas:is([data-earth-refinement="ready"], [data-earth-refinement="degraded"])')
     const details = await canvas.evaluate(surface => {
+      if (surface.dataset.earthState !== 'ready' || surface.dataset.earthRefinement !== 'ready') {
+        throw new Error('Kaikkia Maan kuvia ei saatu ladattua.')
+      }
       const baseReadyAt = Number(surface.dataset.earthBaseReadyAt)
       const sampledAt = performance.now()
       if (!Number.isFinite(baseReadyAt) || baseReadyAt <= 0 || baseReadyAt > sampledAt) {
@@ -81,59 +84,80 @@ async function measure(browser, config) {
         gpu: info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'Ei tiedossa',
       }
     })
-    const bounds = await page.locator('.stage canvas').boundingBox()
+    const bounds = await canvas.boundingBox()
     const cdp = mobile ? await context.newCDPSession(page) : undefined
     const startX = bounds.x + bounds.width * 0.62
     const startY = bounds.y + bounds.height * 0.43
+    const drag = await canvas.evaluateHandle(surface => {
+      const state = { surface }
+      surface.addEventListener('pointerdown', () => {
+        state.start = performance.now()
+        state.ready = surface.dataset.earthRefinement === 'ready'
+      }, { once: true })
+      return state
+    })
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
     else { await page.mouse.move(startX, startY); await page.mouse.down() }
 
-    const durationMs = 10_000
-    const samples = page.evaluate(duration => new Promise(resolve => {
-      const canvas = document.querySelector('canvas')
-      const start = performance.now()
-      let lastNum = Number(canvas.dataset.frameCount)
-      let lastFrameTime = start
-      let lastDragFrame = ''
+    let finished = false
+    const samples = drag.evaluate(({ surface, start, ready }, duration) => new Promise((resolve, reject) => {
+      if (!Number.isFinite(start) || !ready) return reject(new Error('Kameraveto ei alkanut valmiissa näkymässä.'))
+      const { dataset } = surface
+      let lastNum = dataset.frameCount
+      let lastFrameTime
+      let lastDragFrame = dataset.dragFrame
+      let lastDragAt = start
       const frames = []
       const input = []
       const calls = []
       const triangles = []
       function collect(time) {
-        const count = Number(canvas.dataset.frameCount)
-        if (count !== lastNum) {
-          frames.push(time - lastFrameTime)
-          lastNum = count
+        if (dataset.earthState !== 'ready' || dataset.earthRefinement === 'degraded') {
+          return reject(new Error('Maan kuvien lataus epäonnistui kameravedon aikana.'))
+        }
+        if (time - lastDragAt > 1000) return reject(new Error('Kameravedossa oli yli sekunnin tauko.'))
+        if (dataset.frameCount !== lastNum) {
+          if (lastFrameTime !== undefined && time > lastFrameTime) frames.push(time - lastFrameTime)
+          lastNum = dataset.frameCount
           lastFrameTime = time
-          calls.push(Number(canvas.dataset.drawCalls))
-          triangles.push(Number(canvas.dataset.triangles))
+          calls.push(Number(dataset.drawCalls))
+          triangles.push(Number(dataset.triangles))
         }
-        if (canvas.dataset.dragFrame && canvas.dataset.dragFrame !== lastDragFrame) {
-          input.push(Number(canvas.dataset.dragDelay))
-          lastDragFrame = canvas.dataset.dragFrame
+        if (dataset.dragFrame && dataset.dragFrame !== lastDragFrame) {
+          const latency = Number(dataset.dragDelay)
+          if (!Number.isFinite(latency) || latency < 0) return reject(new Error('Kameravedon viive puuttuu.'))
+          input.push(latency)
+          lastDragFrame = dataset.dragFrame
+          lastDragAt = time
+          if (time - start >= duration) {
+            if (!frames.length) return reject(new Error('Kameravedon kehysaikoja ei voitu mitata.'))
+            return resolve({ durationMs: time - start, frames, input, calls, triangles })
+          }
         }
-        if (time - start < duration) requestAnimationFrame(collect)
-        else resolve({ frames: frames.slice(1), input, calls, triangles })
+        requestAnimationFrame(collect)
       }
       requestAnimationFrame(collect)
-    }), durationMs)
+    }), 10_000).finally(() => { finished = true })
 
-    const start = performance.now()
-    while (performance.now() - start < durationMs + 140) {
-      const elapsed = (performance.now() - start) / 1000
-      const x = startX + Math.sin(elapsed * 1.8) * Math.min(115, bounds.width * 0.24)
-      const y = startY + Math.sin(elapsed * 1.25) * Math.min(70, bounds.height * 0.17)
-      if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
-      else await page.mouse.move(x, y)
-      await delay(5)
+    async function movePointer() {
+      const start = performance.now()
+      while (!finished) {
+        const elapsed = (performance.now() - start) / 1000
+        if (elapsed > 30) throw new Error('Kameravedon mittaus aikakatkaistiin.')
+        const x = startX + Math.sin(elapsed * 1.8) * Math.min(115, bounds.width * 0.24)
+        const y = startY + Math.sin(elapsed * 1.25) * Math.min(70, bounds.height * 0.17)
+        if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+        else await page.mouse.move(x, y)
+        await delay(5)
+      }
     }
+    const [measurements] = await Promise.all([samples, movePointer()])
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await page.mouse.up()
-    const measurements = await samples
     const frameMedian = quantile(measurements.frames, 0.5)
     const medianFps = frameMedian ? round(1000 / frameMedian) : null
     return {
-      label, width, height, dpr, quality, durationMs, measuredView: `${missionName} · Ulkopinta`, targetFps: mobile ? 30 : 45,
+      label, width, height, dpr, quality, durationMs: round(measurements.durationMs), measuredView: `${missionName} · Ulkopinta`, targetFps: mobile ? 30 : 45,
       medianFps, frameP95Ms: round(quantile(measurements.frames, 0.95)), dragP95Ms: round(quantile(measurements.input, 0.95)),
       renderedFramesObserved: measurements.frames.length,
       callsP95: quantile(measurements.calls, 0.95), trianglesP95: quantile(measurements.triangles, 0.95), ...details,

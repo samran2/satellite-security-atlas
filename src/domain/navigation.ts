@@ -1,6 +1,10 @@
 import type { Mission, Point } from './mission.ts'
 
-export const sections = ['atlas', 'matrix', 'exercises', 'worklog', 'data'] as const
+export const sections = ['atlas', 'stations', 'matrix', 'exercises', 'worklog', 'data'] as const
+export const stationIds = ['north', 'coast', 'ridge'] as const
+export const stationParts = ['tracking', 'radome', 'operations', 'power', 'standby'] as const
+export type StationId = typeof stationIds[number]
+export type StationPart = typeof stationParts[number]
 export const views = ['overview', 'exterior', 'cutaway', 'close', 'explode'] as const
 export const layers = ['structure', 'links', 'threats', 'controls'] as const
 export const matrixModes = ['controls', 'techniques'] as const
@@ -33,6 +37,8 @@ export interface Route {
   explosion: number
   card: boolean
   guided?: boolean
+  station?: StationId
+  part?: StationPart
 }
 
 export function defaultRoute(missionId: string): Route {
@@ -75,7 +81,7 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
   }
   const controlId = readId('suojaus', mission.controls)
   const scenarioId = readId('tilanne', mission.scenarios)
-  const section = option(sections, query.get('nakymä'), base.section)
+  const section = query.get('view') === 'stations' ? 'stations' : option(sections, query.get('nakymä'), base.section)
   const assessmentView = query.get('arviointi')
   const worklogRisk = section === 'worklog' && (assessmentView === 'risk' || (!assessmentView && Boolean(scenarioId && !controlId)))
   const incident = mission.scenarios.find(scenario => scenario.id === scenarioId || (!scenarioId && controlId && scenario.controlIds.includes(controlId)))
@@ -94,6 +100,10 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
       explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
       card: query.get('kortti') !== '0',
       guided: query.get('opastus') === '1' && supportsGuidedDemo(mission) ? true : undefined,
+      ...(section === 'stations' ? {
+        station: option(stationIds, query.get('station'), 'north'),
+        part: option(stationParts, query.get('part'), 'tracking'),
+      } : {}),
     },
     missing,
   }
@@ -104,6 +114,12 @@ export function routeUrl(route: Route, basePath: string, privateState = false) {
   if (route.missionId !== 'kiertorata-01' && !privateState) return basePath
   const query = new URLSearchParams()
   if (route.missionId !== 'kiertorata-01') query.set('missio', route.missionId)
+  if (route.section === 'stations') {
+    query.set('view', 'stations')
+    if (route.station) query.set('station', route.station)
+    if (route.part) query.set('part', route.part)
+    return `${basePath}?${query}`
+  }
   if (route.section !== baseline.section) query.set('nakymä', route.section)
   if (route.view !== baseline.view || route.assetId) query.set('kuva', route.view)
   if (route.layer !== baseline.layer || route.controlId || route.scenarioId) query.set('kerros', route.layer)

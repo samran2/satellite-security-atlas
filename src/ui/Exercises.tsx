@@ -154,7 +154,11 @@ export function Exercises({ mission, exercise, player, workspace, update, choose
                   setObservationIds(previous => checked ? [...previous, item.id] : previous.filter(id => id !== item.id))
                 }} />
                 <span style={{ overflowWrap: 'anywhere' }}><strong>{t(item.source)}</strong> · <span className="mono">{clock(item.time)}</span>
-                  {guided && <span className="observation-text">{t(item.text)}</span>}
+                  <span className="observation-text">
+                    {item.phase === 'Tuloksen tarkistus' && <strong>{t('Päätöksen jälkeen')} · </strong>}
+                    {t(item.text)}
+                  </span>
+                  {item.uncertainty && <span className="observation-text">{t(item.uncertainty)}</span>}
                 </span>
               </label>
             ))}
@@ -173,7 +177,9 @@ export function Exercises({ mission, exercise, player, workspace, update, choose
             <summary>{report.exerciseId} · {report.completedAt.slice(0, 10)} {clock(report.completedAt)} · {t(report.decision)}</summary>
             <p>{report.reason}</p>
             {observations.length > 0 && <ul>{observations.map(item => <li key={item.id}>
-              <strong>{t(item.source)}</strong> · <span className="mono">{clock(item.time)}</span> {t(item.text)}
+              <strong>{t(item.source)}</strong> · <span className="mono">{clock(item.time)}</span>{' '}
+              {item.phase === 'Tuloksen tarkistus' && <strong>{t('Päätöksen jälkeen')} · </strong>}
+              {t(item.text)}
             </li>)}</ul>}
             {report.followUp && <p><strong>{t("Avoimet kysymykset ja jatkotoimet")}</strong> {report.followUp}</p>}
             <button type="button" className="button" ref={current ? savedDownload : undefined} onClick={() => downloadExerciseReport(report, mission)}>

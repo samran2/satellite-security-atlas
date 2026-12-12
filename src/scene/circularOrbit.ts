@@ -10,15 +10,13 @@ export const GROUND_OBSERVER_LATITUDE_DEG = 58
 
 const DEG_PER_RAD = 180 / Math.PI
 const SUN_ANGULAR_RADIUS_RAD = 0.2666 / DEG_PER_RAD
-const OBSERVER_LATITUDE = GROUND_OBSERVER_LATITUDE_DEG / DEG_PER_RAD
-const MERIDIAN_CROSSING_LATITUDE = (GROUND_OBSERVER_LATITUDE_DEG + 3.65) / DEG_PER_RAD
-const observerCos = Math.cos(OBSERVER_LATITUDE)
-const observerSin = Math.sin(OBSERVER_LATITUDE)
-const crossingCos = Math.cos(MERIDIAN_CROSSING_LATITUDE)
-const crossingSin = Math.sin(MERIDIAN_CROSSING_LATITUDE)
 
 /** Sightline from a fixed observer on a rotating spherical Earth, using an illustrative orbit. */
-export function observeCircularOrbit(secondsFromMeridian: number) {
+export function observeCircularOrbit(secondsFromMeridian: number, latitude = GROUND_OBSERVER_LATITUDE_DEG, crossingOffset = 3.65) {
+  const observerCos = Math.cos(latitude / DEG_PER_RAD)
+  const observerSin = Math.sin(latitude / DEG_PER_RAD)
+  const crossingCos = Math.cos((latitude + crossingOffset) / DEG_PER_RAD)
+  const crossingSin = Math.sin((latitude + crossingOffset) / DEG_PER_RAD)
   const phase = ORBIT_MEAN_MOTION_RAD_PER_S * secondsFromMeridian
   const cosPhase = Math.cos(phase)
   const sinPhase = Math.sin(phase)

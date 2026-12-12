@@ -54,6 +54,7 @@ function captureEnvironment(stage: HTMLElement, canvas: HTMLCanvasElement) {
     antialias: canvas.getContext('webgl2')?.getContextAttributes()?.antialias ?? null,
     view: 'exterior',
     quality: stage.dataset.quality ?? 'auto',
+    initialQuality: canvas.dataset.initialQuality ?? null,
     backgroundPlaying: stage.querySelector<HTMLElement>('.sky')?.dataset.playing === 'true',
   }
 }
@@ -61,6 +62,7 @@ function captureEnvironment(stage: HTMLElement, canvas: HTMLCanvasElement) {
 interface DeviceReport {
   version: 1
   measuredAt: string
+  attempt: number
   environment: ReturnType<typeof captureEnvironment>
   initialLoad: ReturnType<typeof captureLoad>
   measurement: DeviceMeasurementResult
@@ -74,7 +76,7 @@ const messages = {
   armed: 'Valmis. Aloita veto satelliitin päältä.',
   running: 'Mittaus käynnissä. Jatka vetoa, kunnes mittaus valmistuu.',
   interrupted: 'Mittaus keskeytyi. Valmistele uusi mittaus ja jatka vetoa 10 sekuntia.',
-  'insufficient-movement': 'Kameran liike ei jatkunut koko mittausta. Vedä tasaisesti edestakaisin 10 sekuntia.',
+  'insufficient-movement': 'Veto oli liian lyhyt tai katkesi. Vedä tasaisesti edestakaisin noin neljännes näkymän leveydestä 10 sekunnin ajan.',
   completed: 'Mittaus valmis.',
 }
 
@@ -91,6 +93,7 @@ function startIssue(stage: HTMLElement, canvas: HTMLCanvasElement) {
 export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObject<HTMLElement | null>; resetCamera: () => void }) {
   const [run, setRun] = useState<TestRun>({ status: 'idle' })
   const stop = useRef<(() => void) | null>(null)
+  const attempts = useRef(0)
 
   useEffect(() => () => stop.current?.(), [])
 
@@ -110,6 +113,7 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
     }
     setRun({ status: 'armed' })
     let evidence: Omit<DeviceReport, 'measurement'> | undefined
+    const sky = surface.querySelector<HTMLElement>('.sky')
     stop.current = armDeviceMeasurement(canvas, () => {
       const issue = startIssue(surface, canvas)
       if (issue) {
@@ -120,6 +124,7 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
       }
       evidence = {
         version: 1,
+        attempt: ++attempts.current,
         measuredAt: new Date().toISOString(),
         initialLoad: captureLoad(canvas),
         environment: captureEnvironment(surface, canvas),
@@ -132,7 +137,8 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
       } else if (evidence) {
         setRun({ status: 'completed', report: { ...evidence, measurement: outcome.result } })
       }
-    })
+    }, () => evidence?.environment.quality === surface.dataset.quality
+      && evidence?.environment.backgroundPlaying === (sky?.dataset.playing === 'true'))
   }
 
   function cancel() {
@@ -163,17 +169,23 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
 }
 
 function DeviceTestResult({ report }: { report: DeviceReport }) {
-  const { measurement, initialLoad } = report
+  const { measurement, initialLoad, environment } = report
+  const bytes = (value: number | null | undefined) => value == null ? '—' : `${decimal.format(value)} B`
   const metrics = [
     ['Kuvanopeuden mediaani', `${decimal.format(measurement.medianFps)} fps`],
     ['p95-kehysaika', `${decimal.format(measurement.frameP95Ms)} ms`],
     ['Vedon p95-viive', `${decimal.format(measurement.dragP95Ms)} ms`],
     ['p95-piirtokutsut', decimal.format(measurement.drawCallsP95)],
     ['p95-kolmiot', decimal.format(measurement.trianglesP95)],
-    ['Selaimen ilmoittama siirtokoko', initialLoad.transferredBytes === null ? '—' : `${decimal.format(initialLoad.transferredBytes)} B`],
+    ['Siirretty Maan ensipiirtoon mennessä', bytes(initialLoad.loadStages.firstRenderedEarth?.transferredBytes)],
+    ['Siirretty vedon alkuun mennessä', bytes(initialLoad.loadStages.atDragStart.transferredBytes)],
   ]
   return <div className="device-test-result">
     <dl>{metrics.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
+    {environment.initialQuality !== environment.quality && <p className="warning-text">
+      {t('Laatu vaihtui latauksen jälkeen. Lataa sivu uudelleen valitulla laadulla ennen laitevertailua.')}
+    </p>}
+    {report.attempt > 1 && <p className="muted">{t('Siirtokoko on laskettu sivun avaamisesta lähtien ja sisältää aiempien vetojen lataukset.')}</p>}
     {(!initialLoad.initialAssetsLoaded || initialLoad.entriesWithoutTransferSize > 0) && <p className="warning-text">
       {t('Siirtokoko voi olla osittainen. Käytä kylmään mittaukseen puhdasta selainistuntoa.')}
     </p>}

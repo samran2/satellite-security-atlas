@@ -12,6 +12,12 @@ The spacecraft is **Echo-01**. Future spacecraft in this series use Echo-02, Ech
 
 Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=en&quality=ultra&kortti=0) for cloud bands, coasts and terrain from the original 8,192 × 4,096 NASA image. A small globe from the same NASA image appears first. The 4K map and visible detail stream into that view as you orbit. Automatic quality loads visible 8K regions in wide views on supported devices. Selecting **Ultra HQ** also enables them in smaller views. The model calculates atmospheric color from the Sun's direction and the path of light through the air. Sunlight glints over clear ocean when the viewing angle aligns with reflecting waves. Night lights follow a 2016 satellite composite. Both maps show archived observations. [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) · [Sunrise photographed from the ISS](https://science.nasa.gov/earth/earth-observatory/sunrise-from-the-station-152259/)
 
+### Ground stations
+
+Open [Frost Valley](https://samran2.github.io/satellite-security-atlas/?view=stations&station=north&lang=en), [Atlantic Cape](https://samran2.github.io/satellite-security-atlas/?view=stations&station=coast&lang=en) or [Copper Ridge](https://samran2.github.io/satellite-security-atlas/?view=stations&station=ridge&lang=en). Each fictional site demonstrates a separate pass over a 13 m tracking antenna. Drag or use the arrow keys to orbit, zoom with + and −, and press Home for the overview. Pause the pass or move the time slider to inspect the antenna's orientation.
+
+Select a numbered marker or its entry in **Station risks** to inspect the observation, its potential impact and the evidence to check. In Echo-01, the SAT link opens the relevant control. **Assess related risk** opens the linked mission scenario in Assessments. The scenario is shared across the mission. The site examples are illustrative and make no claim about any real facility.
+
 ### Cinema view
 
 Use the camera button **Save frame** in either view to render a PNG without controls. Choose **8K** (7,680 × 4,320) or **16K** (15,360 × 8,640). Portrait screens swap the dimensions. The camera reframes to 16∶9 or 9∶16 and the simulation pauses during rendering. **Cancel** returns to the previous playback state.
@@ -41,7 +47,7 @@ Choose **Start guided demo** to follow the command link into the receiver cutawa
 4. Open **Assessments**, record a control gap, create a corrective action, and add a retest. Use the separate verification step to update the matrix after an acceptable result.
 5. Open **Data** to preview an XLSX import or export a local JSON backup. The language selector switches between English and Finnish.
 
-Open the [desktop test](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=en) or [phone test](https://samran2.github.io/satellite-security-atlas/?device-test=1&quality=light&lang=en). Wait for the map to finish loading, prepare a run, drag the satellite for ten seconds and download the measurement as a local JSON file.
+Open the [desktop test](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=en) or [phone test](https://samran2.github.io/satellite-security-atlas/?device-test=1&quality=light&lang=en). Wait for the map to finish loading, prepare a run, drag the satellite back and forth across about a quarter of the viewport for ten seconds and download the measurement as a local JSON file. The report distinguishes first Earth render from total transfer at drag start.
 
 ## Run locally
 
@@ -71,3 +77,7 @@ npm run test:pages
 - [Release checks and performance](docs/julkaisukoe.md)
 - [Third-party licenses](public/kolmannen-osapuolen-lisenssit.txt)
 - [Security policy](SECURITY.md)
+
+## License
+
+© 2026 [samran2](https://github.com/samran2). The [Orbit Atlas Public Demo License](LICENSE) permits viewing and interacting with the demo and limited use of its exports. Other rights in the original code, models, interface, exercises and documentation are reserved as described there. The repository is public and the project is not open source. [Third-party licenses](public/kolmannen-osapuolen-lisenssit.txt) remain in effect.

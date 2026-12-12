@@ -24,6 +24,7 @@ function observationText(event: ExerciseEvent) {
     '',
     `${t(event.phase)} · ${t(event.quality)}`,
     '',
+    `- **${t('Tapahtumatunnus')}** ${markdownLine(event.id)}`,
     `- **${t('Tapahtuma-aika')}** ${utc(event.time)}`,
     `- **${t('Vastaanottoaika')}** ${utc(event.received)}`,
     '',
@@ -43,10 +44,12 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
   const exercise = mission.exercises.find(item => item.id === run.exerciseId)
   const controlIds = run.controlIds ?? exercise?.controls ?? []
   const observations = reportObservations(run)
+  const evidence = observations.filter(event => event.phase !== 'Tuloksen tarkistus')
+  const outcomes = observations.filter(event => event.phase === 'Tuloksen tarkistus')
   const legacy = run.observationIds === undefined
-  const observationNote = run.observationIds === undefined
+  const observationNote = legacy
     ? 'Tallennetussa muistiossa ei ole havaintovalintaa.'
-    : 'Havaintoja ei valittu.'
+    : outcomes.length ? 'Päätöstä edeltäviä havaintoja ei valittu.' : 'Havaintoja ei valittu.'
 
   return [
     `# ${t('Harjoitusmuistio')} · ${markdownLine(run.exerciseId)}${exercise ? ` · ${markdownLine(t(exercise.title))}` : ''}`,
@@ -54,6 +57,7 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
     t('Harjoitusaineisto on synteettistä.'),
     '',
     `- **${t('Missio')}** ${markdownLine(t(mission.name))}`,
+    `- **${t('Harjoitusajon tunnus')}** ${markdownLine(run.id)}`,
     `- **${t('Valmistunut')}** ${utc(run.completedAt)}`,
     `- **${t('Harjoituksen siemen')}** ${run.seed}`,
     '',
@@ -67,9 +71,12 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
     '',
     `## ${t('Raporttiin valitut havainnot')}`,
     '',
-    ...(legacy || !observations.length ? [t(observationNote), ''] : []),
-    ...(legacy && observations.length ? [`## ${t('Tuloksen tarkistus')}`, ''] : []),
-    ...observations.flatMap(observationText),
+    ...(!evidence.length ? [t(observationNote), ''] : evidence.flatMap(observationText)),
+    ...(outcomes.length ? [
+      `## ${t('Tarkistukset päätöksen jälkeen')}`, '',
+      t('Nämä tulokset näkyivät vasta päätöksen tekemisen jälkeen.'), '',
+      ...outcomes.flatMap(observationText),
+    ] : []),
     `## ${t('Avoimet kysymykset ja jatkotoimet')}`,
     '',
     run.followUp?.trim() ? paragraphs(run.followUp) : t('Avoimia kysymyksiä tai jatkotoimia ei kirjattu.'),

@@ -81,6 +81,7 @@ export class AtlasRenderer {
     this.state = state
     const context = canvas.getContext('webgl2', { alpha: true, antialias: state.quality !== 'light', powerPreference: 'high-performance' })
     if (!context) throw new Error(t('WebGL2 ei ole käytettävissä.'))
+    canvas.dataset.initialQuality = state.quality
     this.renderer = new WebGLRenderer({ canvas, context, alpha: true })
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.toneMapping = ACESFilmicToneMapping

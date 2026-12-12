@@ -21,6 +21,7 @@ import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.
 import type { LogTab } from './ui/Worklog.tsx'
 
 const DeviceTestPanel = lazy(() => import('./ui/DeviceTestPanel.tsx'))
+const GroundStations = lazy(() => import('./ui/GroundStations.tsx'))
 const SkyPass = lazy(() => import('./ui/SkyPass.tsx'))
 const StarlinkReplayPanel = lazy(() => import('./ui/StarlinkReplayPanel.tsx'))
 
@@ -252,7 +253,15 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
   }
 
   const statusFor = (id: string): Status => statusOf(latestAssessment(workspace, mission.id, id))
-  const changeSection = (section: Section) => navigate({ section, card: true, guided: undefined })
+  const changeSection = (section: Section) => {
+    if (section === 'stations') {
+      if (route.section !== 'stations') navigate({
+        section, station: 'north', part: 'tracking', card: true, guided: undefined,
+        assetId: undefined, scenarioId: undefined, controlId: undefined, exerciseId: undefined,
+        view: 'exterior', layer: 'structure',
+      })
+    } else navigate({ section, card: true, guided: undefined })
+  }
   const closePanel = () => navigate({ section: 'atlas', guided: undefined })
   const detail = (id: string) => <AssessmentDetails workspace={workspace} missionId={mission.id} controlId={id} />
   const coverage = <Coverage workspace={workspace} mission={mission} />
@@ -268,7 +277,12 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     <Header mission={mission} missions={missions} section={route.section} changeSection={changeSection} changeMission={id => navigate({ ...defaultRoute(id), assetId: undefined, scenarioId: undefined, controlId: undefined, exerciseId: undefined })} actions={actions} />
     {navigation.missing.length > 0 && <div className="banner" role="status"><CircleAlert size={18} /><span>{t("Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.")}</span><button type="button" className="icon-button" aria-label={t("Sulje ilmoitus")} onClick={() => navigate({}, true)}><X size={16} /></button></div>}
     {failure && <div className="banner" role="alert"><CircleAlert size={18} /><span>{t("Paikallinen tallennus ·")} {t(failure)}</span></div>}
-    <main id="workspace" className={`workbench workspace-${route.section} ${route.card ? 'has-card' : ''}`} tabIndex={-1}>
+    {route.section === 'stations' ? <main id="workspace" className="station-workspace" tabIndex={-1}>
+      <Suspense fallback={<div aria-busy="true">{t('Maa-asemat')}</div>}>
+        <GroundStations station={route.station ?? 'north'} part={route.part ?? 'tracking'} mission={mission}
+          navigate={next => navigate(next)} actions={actions} />
+      </Suspense>
+    </main> : <main id="workspace" className={`workbench workspace-${route.section} ${route.card ? 'has-card' : ''}`} tabIndex={-1}>
       <Viewport key={`${mission.id}-${replay}`} mission={mission} route={route} stageRef={stage} deviceTest={deviceTest} replay={replay} openSky={startGuide && !deviceTest && !replay ? openSky : undefined} onSelect={(id, from) => {
         if (!deviceTest || from) actions.selectAsset(id, from)
       }} onView={view => {
@@ -291,7 +305,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
         ? <Suspense fallback={<aside className="side-panel" aria-busy="true" />}><DeviceTestPanel stage={stage} resetCamera={() => setRestore(last => ({ id: last.id + 1 }))} /></Suspense>
         : replay ? <Suspense fallback={<aside className="side-panel" aria-busy="true" />}><StarlinkReplayPanel engine={engine} /></Suspense>
         : route.section === 'atlas' && route.card && <Inspector mission={mission} route={route} actions={actions} close={closeCard} statusFor={statusFor} detail={detail} coverage={coverage} guide={guide} />}
-    </main>
+    </main>}
   </div>
 }
 

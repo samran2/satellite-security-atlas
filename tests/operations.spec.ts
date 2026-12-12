@@ -67,7 +67,7 @@ test('H1, H3 and H4 tell apart their mission observations and approved results',
     await timeline.press('End')
     await page.getByRole('button', { name: entry.decision }).click()
     await timeline.press('End')
-    await expect(page.getByText(entry.result)).toBeVisible()
+    await expect(page.locator('.event-card').getByText(entry.result)).toBeVisible()
     await page.getByRole('button', { name: 'Kaikki harjoitukset' }).click()
   }
 })

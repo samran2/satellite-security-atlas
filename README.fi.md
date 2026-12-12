@@ -33,6 +33,12 @@ npm run build
 npm run preview
 ```
 
+## Maa-asemat
+
+Avaa [Frost Valley](https://samran2.github.io/satellite-security-atlas/?view=stations&station=north&lang=fi), [Atlantic Cape](https://samran2.github.io/satellite-security-atlas/?view=stations&station=coast&lang=fi) tai [Copper Ridge](https://samran2.github.io/satellite-security-atlas/?view=stations&station=ridge&lang=fi). Jokaisella kuvitteellisella asemalla 13-metrinen antenni seuraa omaa esimerkkiylilentoaan. Kierrä vetämällä tai nuolinäppäimillä. Lähennä ja loitonna plus- ja miinusnäppäimillä. Home palauttaa yleiskuvan. Voit pysäyttää ylilennon tai siirtää sen ajankohtaa liukusäätimellä.
+
+Valitse numero mallista tai **Aseman riskit** -luettelosta. Näet havainnon, mahdollisen vaikutuksen ja tarkistettavan näytön. Echo-01:ssä SAT-linkki avaa suojauksen ja **Arvioi liittyvä riski** avaa mission yhteisen uhkatilanteen arvioitavaksi. Esimerkit ovat kuvitteellisia.
+
 ## Elokuvanäkymä
 
 Molempien näkymien kamerapainikkeella **Tallenna kuva** saat PNG-kuvan ilman ohjaimia. Valitse **8K** (7 680 × 4 320) tai **16K** (15 360 × 8 640). Pystynäytöllä mitat vaihtavat paikkaa. Kamera rajaa kuvan kuvasuhteeseen 16∶9 tai 9∶16, ja simulaatio pysähtyy laskennan ajaksi. **Peruuta** palauttaa aiemman toistotilan.
@@ -75,4 +81,8 @@ Jos käytät asennettua Google Chromea, aseta `PLAYWRIGHT_CHROME_CHANNEL=chrome`
 - [Arkkitehtuuri, mallin muokkaus ja uuden mission lisääminen](docs/arkkitehtuuri.md)
 - [XLSX-tuonti, lähteet ja mallin aineistot](docs/aineisto.md)
 - [Kolmannen osapuolen lisenssit](public/kolmannen-osapuolen-lisenssit.txt)
+
+## Käyttöehdot
+
+© 2026 [samran2](https://github.com/samran2). [Orbit Atlas Public Demo License](LICENSE) sallii demon katselun, käytön ja sen vientitiedostojen rajatun käytön. Muut oikeudet alkuperäiseen koodiin, malleihin, käyttöliittymään, harjoituksiin ja ohjeisiin pidätetään lisenssin mukaisesti. Repositorio on julkinen. Kyseessä ei ole avoimen lähdekoodin lisenssi. [Kolmansien osapuolten lisenssit](public/kolmannen-osapuolen-lisenssit.txt) pysyvät voimassa.
 - [Masterprompti](Satelliitti_3D_Codex_master_prompt_FI.md)

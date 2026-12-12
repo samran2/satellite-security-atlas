@@ -58,13 +58,17 @@ test('the opt-in device test discards a short drag and exports a complete run', 
   }
   await page.mouse.up()
   await expect(status).toHaveText('Measurement complete.')
+  await expect(panel.getByText('Transferred by first Earth render')).toBeVisible()
+  await expect(panel.getByText('Transferred by drag start')).toBeVisible()
+  await expect(panel.getByText(/include downloads from earlier drags/)).toBeVisible()
 
   const [download] = await Promise.all([page.waitForEvent('download'), reportButton.click()])
   expect(download.suggestedFilename()).toMatch(/^orbit-atlas-device-test-.*\.json$/)
   const report = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(report).toMatchObject({
     version: 1,
-    environment: { quality: 'light', antialias: false, view: 'exterior', viewport: { width: 1440, height: 900 } },
+    attempt: 2,
+    environment: { quality: 'light', initialQuality: 'light', antialias: false, view: 'exterior', viewport: { width: 1440, height: 900 } },
     initialLoad: {
       rendererAsset: expect.stringMatching(/^renderer-.*\.js$/), initialAssetsLoaded: true,
       loadStages: { atDragStart: { refinement: 'ready', detailTiles: 0 } },
@@ -81,6 +85,9 @@ test('the opt-in device test discards a short drag and exports a complete run', 
   expect(atDragStart.transferredBytes - firstRenderedEarth.transferredBytes).toBeGreaterThanOrEqual(mapBytes!)
   expect(report.measurement.durationMs).toBeGreaterThanOrEqual(10_000)
   expect(report.measurement.framesObserved).toBeGreaterThan(0)
+  expect(report.measurement.sweepFraction).toBeGreaterThan(0.20)
+  expect(report.measurement.maxDragGapMs).toBeLessThanOrEqual(1000)
+  expect(report.measurement.dragSamples).toBeGreaterThan(10)
   for (const value of [report.measurement.medianFps, report.measurement.frameP95Ms, report.measurement.dragP95Ms]) {
     expect(Number.isFinite(value)).toBe(true)
     expect(value).toBeGreaterThan(0)

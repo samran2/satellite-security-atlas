@@ -1,5 +1,8 @@
 export const DEVICE_TEST_DURATION_MS = 10_000
-const MAX_MOVEMENT_GAP_MS = 2_000
+const MAX_MOVEMENT_GAP_MS = 1_000
+// The task asks for a quarter-width sweep. Allow half of that span in
+// each direction for a hand-drawn gesture, measured in CSS pixels.
+const MIN_SWEEP = 1 / 8
 
 export interface DeviceMeasurementResult {
   durationMs: number
@@ -9,11 +12,28 @@ export interface DeviceMeasurementResult {
   dragP95Ms: number
   drawCallsP95: number
   trianglesP95: number
+  dragSamples: number
+  maxDragGapMs: number
+  sweepFraction: number
 }
 
 export type DeviceMeasurementOutcome =
   | { status: 'completed'; result: DeviceMeasurementResult }
-  | { status: 'interrupted' | 'insufficient-movement' }
+  | { status: 'interrupted' | 'insufficient-movement' | 'earth-degraded' }
+
+function axisSweep(start: number) {
+  let low = start
+  let high = start
+  let forward = 0
+  let backward = 0
+  return (position: number) => {
+    low = Math.min(low, position)
+    high = Math.max(high, position)
+    forward = Math.max(forward, position - low)
+    backward = Math.max(backward, high - position)
+    return Math.min(forward, backward)
+  }
+}
 
 function nearestRank(values: number[], fraction: number) {
   const sorted = values.slice().sort((a, b) => a - b)
@@ -32,6 +52,7 @@ export function armDeviceMeasurement(
   canvas: HTMLCanvasElement,
   onStart: () => void,
   onFinish: (outcome: DeviceMeasurementOutcome) => void,
+  unchanged: () => boolean = () => true,
 ): () => void {
   const doc = canvas.ownerDocument
   const view = doc.defaultView
@@ -75,9 +96,36 @@ export function armDeviceMeasurement(
     let lastFrameAt: number | undefined
     let lastMovementAt = startedAt
     let longestGap = 0
+    const horizontal = axisSweep(event.clientX)
+    const vertical = axisSweep(event.clientY)
+    const cssWidth = canvas.clientWidth
+    let sweep = 0
+    let x = event.clientX
+    let y = event.clientY
+    let lastX = x
+    let lastY = y
+    canvas.addEventListener('pointermove', move => {
+      if (move.pointerId !== pointerId) return
+      x = move.clientX
+      y = move.clientY
+    }, pointerOptions)
+
+    function validScene() {
+      if (dataset.earthRefinement === 'degraded' || dataset.earthState === 'fallback') {
+        finish({ status: 'earth-degraded' })
+        return false
+      }
+      if (doc.hidden || width !== canvas.width || height !== canvas.height || !unchanged()) {
+        interrupt()
+        return false
+      }
+      return true
+    }
 
     function complete(now: number) {
-      if (Math.max(longestGap, now - lastMovementAt) > MAX_MOVEMENT_GAP_MS
+      if (!validScene()) return
+      longestGap = Math.max(longestGap, now - lastMovementAt)
+      if (longestGap > MAX_MOVEMENT_GAP_MS || !(cssWidth > 0 && sweep >= cssWidth * MIN_SWEEP)
         || !frameTimes.length || !dragDelays.length || !drawCalls.length || !triangles.length) {
         finish({ status: 'insufficient-movement' })
         return
@@ -93,16 +141,16 @@ export function armDeviceMeasurement(
           dragP95Ms: nearestRank(dragDelays, 0.95),
           drawCallsP95: nearestRank(drawCalls, 0.95),
           trianglesP95: nearestRank(triangles, 0.95),
+          dragSamples: dragDelays.length,
+          maxDragGapMs: Math.round(longestGap),
+          sweepFraction: sweep / cssWidth,
         },
       })
     }
 
     const collect = (now: number) => {
       frameRequest = undefined
-      if (doc.hidden || width !== canvas.width || height !== canvas.height) {
-        interrupt()
-        return
-      }
+      if (!validScene()) return
       if (dataset.frameCount && dataset.frameCount !== lastFrame) {
         if (lastFrameAt !== undefined && now > lastFrameAt) frameTimes.push(now - lastFrameAt)
         lastFrame = dataset.frameCount
@@ -112,7 +160,10 @@ export function armDeviceMeasurement(
       }
       if (dataset.dragFrame && dataset.dragFrame !== lastDragFrame) {
         lastDragFrame = dataset.dragFrame
-        if (addSample(dragDelays, dataset.dragDelay)) {
+        if ((x !== lastX || y !== lastY) && addSample(dragDelays, dataset.dragDelay)) {
+          sweep = Math.max(horizontal(x), vertical(y))
+          lastX = x
+          lastY = y
           longestGap = Math.max(longestGap, now - lastMovementAt)
           lastMovementAt = now
         }

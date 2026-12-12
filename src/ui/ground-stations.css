@@ -1,0 +1,112 @@
+.station-workspace {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(344px, 28vw, 430px);
+  height: calc(100dvh - var(--header)); min-height: 570px; background: var(--surface);
+}
+.station-view { position: relative; overflow: hidden; min-width: 0; background: linear-gradient(165deg, #21384a, #111e29); isolation: isolate; }
+.station-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; outline-offset: -4px; }
+.station-view canvas:active { cursor: grabbing; }
+.station-view::after {
+  content: ''; pointer-events: none; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, #00101ec4 0%, #06142145 15%, transparent 28%, transparent 74%, #00071080);
+}
+.station-head, .ground-markers, .ground-tools, .ground-pass, .ground-message { position: absolute; z-index: 2; }
+.station-head { inset: 28px 28px auto; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; pointer-events: none; color: white; text-shadow: 0 1px 5px #06141d77; }
+.station-head p { font: 500 11px/1.3 var(--mono); letter-spacing: .095em; text-transform: uppercase; }
+.station-head p span { color: var(--accent); margin: 0 3px; }
+.station-head h1 { margin: 5px 0; font-size: clamp(32px,3.8vw,60px); line-height: 1.06; letter-spacing: -.06em; font-weight: 580; }
+.station-head small { font-size: 13px; font-weight: 500; }
+.site-switch, .ground-tools, .ground-pass {
+  display: flex; align-items: center; border: 1px solid #ffffff36; border-radius: 12px; color: #fff;
+  background: #07121ddd; backdrop-filter: blur(20px); box-shadow: 0 4px 20px #02122024;
+}
+.site-switch { position: relative; pointer-events: auto; margin-top: 2px; }
+.site-switch select { background: transparent; padding: 0 34px 0 38px; min-height: 42px; border: none; border-radius: inherit; color: inherit; font-size: 13px; appearance: none; cursor: pointer; }
+.site-switch option { background: #101923; }
+.site-switch svg { position: absolute; left: 12px; color: var(--accent); pointer-events: none; }
+.site-switch svg:last-child { left: auto; right: 12px; color: white; }
+.ground-message { inset: 44% 15% auto; display: grid; gap: 14px; justify-items: center; text-align: center; color: #c1e3ee; }
+.ground-markers { inset: 0; pointer-events: none; }
+.ground-markers button, .station-parts button > span {
+  width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; font: 600 12px var(--mono);
+  background: #081522dc; color: white; border: 1px solid #ffffff8a;
+}
+.ground-markers button { pointer-events: auto; position: absolute; top: 0; left: 0; width: 29px; height: 29px; box-shadow: 0 0 0 4px #0713233d, 0 2px 6px #0005; }
+.ground-markers button::before { content: ''; position: absolute; inset: -5px; }
+.ground-markers button:is(:hover,[aria-pressed=true]), .station-parts button[aria-pressed=true] > span {
+  background: #8af3df; color: #002d2a; border-color: #dbfffa;
+}
+.ground-markers button[aria-pressed=true] { box-shadow: 0 0 0 5px #83f6dc4a, 0 3px 9px #0008; }
+.ground-tools { right: 24px; bottom: 24px; flex-direction: column; padding: 3px; }
+.ground-tools button, .ground-pass button { display: grid; place-items: center; background: transparent; color: var(--text); border: none; width: 40px; height: 40px; border-radius: 9px; }
+.ground-tools button[aria-pressed=true] { color: var(--accent); background: #89ecdf19; }
+.ground-tools button:hover, .ground-pass button:hover { background: #ffffff20; }
+.ground-pass { bottom: 24px; left: 24px; padding: 12px 19px 19px 13px; gap: 14px; max-width: calc(100% - 115px); }
+.ground-pass button { border-radius: 50%; background: #c0ebff17; flex-shrink: 0; }
+.ground-pass dl { display: flex; gap: clamp(14px, 2vw, 32px); margin: 0; border-left: 1px solid #ffffff29; padding-left: 18px; }
+.pass-target { display: grid; gap: 3px; }
+.pass-target strong { font-weight: 600; font-size: 15px; letter-spacing: -.02em; }
+.pass-target small, .ground-pass dt { color: #bed0dc; font-size: 11px; }
+.ground-pass dd { font: 500 14px var(--mono); margin: 4px 0 0; white-space: nowrap; }
+.ground-pass input { position: absolute; width: calc(100% - 34px); left: 17px; bottom: 7px; cursor: pointer; accent-color: var(--accent); margin: 0; height: 3px; }
+.station-brief { background: #0e141d; overflow-y: auto; padding: 23px 20px; border-left: 1px solid var(--line); scrollbar-width: thin; }
+.station-brief-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 1px 16px; }
+.station-brief-heading h2 { font-size: 22px; font-weight: 570; letter-spacing: -.045em; }
+.station-brief-heading > span { font: 12px var(--mono); color: var(--muted); }
+.station-parts { display: grid; gap: 3px; }
+.station-parts button {
+  display: grid; grid-template-columns: 26px 1fr 16px; text-align: left; align-items: center; padding: 9px 10px; gap: 12px;
+  border: 1px solid transparent; background: transparent; color: #dce5ef; border-radius: 9px;
+}
+.station-parts button:hover { background: #172331; }
+.station-parts button > span { background: #192532; border-color: #324254; color: #c0ccd8; font-weight: 500; }
+.station-parts button[aria-pressed=true] { background: #163033; color: #a4ffef; border-color: #2e5a5b; }
+.station-parts strong, .station-parts small { display: block; }
+.station-parts strong { font-size: 14px; font-weight: 570; }
+.station-parts small { font-size: 12px; margin-top: 3px; color: #aebdcb; }
+.station-parts button svg { opacity: .7; }
+.station-finding { margin-top: 16px; border-top: 1px solid #273444; padding: 18px 1px 6px; }
+.station-finding h3 { font-size: 19px; font-weight: 570; letter-spacing: -.025em; color: #ffce95; margin-bottom: 8px; }
+.station-finding h4 { font-size: 13px; color: var(--text); font-weight: 620; margin: 14px 0 3px; }
+.station-finding p { font-size: 13px; line-height: 1.54; color: #bfccda; }
+.station-control { display: flex; text-align: left; gap: 7px; align-items: center; width: 100%; background: none; border: none; padding: 15px 0; font-size: 13px; line-height: 1.4; color: var(--accent); }
+.station-control span { white-space: nowrap; font: 12px var(--mono); }
+.station-control:hover { text-decoration: underline; }
+.station-finding .button { width: 100%; justify-content: center; min-height: 40px; }
+@media (max-width: 1110px) {
+  .station-head { inset: 19px 16px auto; }
+  .ground-tools { bottom: 15px; right: 15px; }
+  .ground-pass { left: 15px; bottom: 15px; gap: 10px; max-width: calc(100% - 90px); }
+  .ground-pass dl { gap: 14px; padding-left: 13px; }
+}
+@media (max-width: 900px) {
+  .station-workspace { display: block; height: auto; min-height: 0; }
+  .station-view { height: clamp(440px,65svh,650px); }
+  .station-brief { border-left: none; padding: 18px 16px; overflow-y: visible; }
+  .station-parts { display: flex; overflow: auto; scroll-snap-type: x proximity; }
+  .station-parts button { flex-shrink: 0; min-width: 168px; grid-template-columns: 25px 1fr; scroll-snap-align: start; }
+  .station-parts button svg { display: none; }
+  .station-finding p { font-size: 14px; }
+}
+@media (max-width: 570px), (min-width: 901px) and (max-width: 980px) {
+  .station-head { inset: 15px 12px auto; align-items: flex-start; gap: 5px; }
+  .station-head p { font-size: 9px; letter-spacing: .015em; }
+  .station-head h1 { font-size: 26px; }
+  .station-head small { font-size: 11px; }
+  .site-switch { max-width: 42%; }
+  .site-switch select { font-size: 12px; width: 100%; text-overflow: ellipsis; padding: 0 25px 0 10px; }
+  .site-switch svg:first-child { display: none; }
+  .site-switch svg:last-child { right: 5px; }
+  .ground-pass { left: 10px; right: 10px; bottom: 10px; gap: 8px; padding: 9px 8px 18px; max-width: none; }
+  .ground-pass dl { flex: 1; justify-content: space-around; padding: 0; border-left: 0; gap: 4px; }
+  .ground-pass dd { font-size: 12px; }
+  .pass-target strong { font-size: 13px; }
+  .pass-target small, .ground-pass dt { font-size: 10px; }
+  .pass-target small { max-width: 64px; }
+  .ground-tools { flex-direction: row; bottom: 92px; right: 10px; }
+  .ground-tools button { width: 36px; height: 36px; }
+  .station-brief-heading { padding-bottom: 11px; }
+}
+@media (max-width: 360px) {
+  .pass-target { display: none; }
+  .station-head small { display: none; }
+}

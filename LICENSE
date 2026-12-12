@@ -1,0 +1,47 @@
+Orbit Atlas — Public Demo License
+Copyright © 2026 samran2 (https://github.com/samran2)
+
+1. Scope
+
+This license covers only original material in Orbit Atlas to the extent
+that samran2 holds the relevant rights. This includes the project's own
+source code, the original 3D geometry and rendering code for Echo-01 and
+the ground stations, the interface design, the written exercise scenarios,
+and the original text and illustrations in the documentation.
+
+2. Permission to use the demo
+
+You may view and interact with the public demo, share links to it, and
+save its built-in exports for personal use or internal evaluation and
+training. You may share those exports with participants and reviewers
+for those purposes. Keep any credits and license notices supplied with
+the material. You retain your rights in your own inputs.
+
+3. Rights reserved
+
+All other rights in the covered material are reserved. To redistribute
+the project or its assets, publish a modified version, host a separate
+copy, or use the covered material commercially beyond the permission above,
+obtain written permission from samran2 through the GitHub profile above.
+This is a limited-use license, not an open-source license.
+
+4. Other rights and materials
+
+Nothing here limits rights granted by applicable law, rights already
+granted under other licenses, or rights provided by the GitHub Terms of
+Service, including viewing and forking a public repository on GitHub.
+This notice does not transfer copyright or assert ownership of third-party
+materials, public-domain content, facts, names, trademarks, or real-world
+satellite or ground-station designs.
+
+Third-party components and data remain subject to their own terms.
+In particular, the HYG catalogue adaptation in src/scene/orbitalStars.json
+remains under CC BY-SA 4.0, including its reuse and sharing permissions.
+NASA imagery and derived map tiles, third-party reference images, fonts,
+icons, software dependencies and external standards are outside this grant.
+See public/kolmannen-osapuolen-lisenssit.txt and docs/aineisto.md for
+sources, changes, attributions and applicable terms. The restrictions in
+section 3 do not apply to those separate materials.
+
+The demo is provided as is, without warranties, to the extent permitted
+by applicable law. It is an educational simulation.

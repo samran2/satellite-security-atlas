@@ -4,6 +4,20 @@ import type { Response } from '@playwright/test'
 
 const earthDetailTile = /\/media\/earth-detail-\d+-\d+\.webp$/
 
+test('Ground stations opens a 3D risk from a public link and connects to the control', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('?view=stations&station=coast&part=operations&lang=en')
+  await expect(page.getByRole('heading', { name: 'Atlantic Cape' })).toBeVisible()
+  await expect(page.locator('.station-view canvas')).toHaveAttribute('data-ground-draws', /^[1-9]\d+$/, { timeout: 35_000 })
+  await expect(page.locator('.ground-pass')).toHaveAttribute('data-playing', 'false')
+  await expect(page.getByRole('heading', { name: 'Unconfirmed operator access' })).toBeVisible()
+  await page.getByRole('button', { name: /SAT-02/ }).click()
+  await expect(page).toHaveURL(url => url.searchParams.get('suojaus') === 'SAT-02' && !url.searchParams.has('view'))
+  await expect(page.getByText('Acceptance criteria', { exact: true })).toBeVisible()
+})
+
 test('Cinema follows Echo-01 on the orbit clock, hands off to the viewer and restores the atlas', async ({ page }) => {
   // Keep the entire interaction affordable on the hosted software GPU. Ultra
   // still exercises the same shader, shadows, supersampling and detail tiles.
@@ -435,7 +449,7 @@ test('the SOC overview deep link keeps English navigation, pins and controls on 
       await page.goto('?kuva=overview&kohde=soc&harjoitus=H2')
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true })
-      await expect(nav.getByRole('button')).toHaveText(['Atlas', 'Matrix', 'Exercises', 'Assessments', 'Data'])
+      await expect(nav.getByRole('button')).toHaveText(['Atlas', 'Ground stations', 'Matrix', 'Exercises', 'Assessments', 'Data'])
       await expect(page.getByRole('combobox', { name: 'Search assets, threats, and controls', exact: true })).toHaveAttribute('placeholder', 'Search the atlas…')
       await expect(page.getByRole('combobox', { name: 'Select mission', exact: true }).getByRole('option')).toHaveText('Echo-01')
 
@@ -520,6 +534,9 @@ test('guided Pages demo keeps H2 evidence across SAT-04 review and exports the s
   expect(report).toContain('**Mission** Echo-01')
   expect(report).toContain('The two logs disagree about the active identifier.')
   expect(report).toContain('### Ground station rotation log')
+  expect(report).toContain('**Event ID** H2-2')
+  expect(report).toContain('**Event ID** H2-3')
+  expect(report).not.toContain('## Checks after the decision')
   expect(report).toContain('### Command receiver status log')
   expect(report).not.toContain('Link continuity test log')
   expect(report).toContain('Confirm which contact the receiver log belongs to.')

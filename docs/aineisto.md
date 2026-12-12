@@ -54,6 +54,14 @@ Koko maapallon näkymä käyttää omaa kameraa 34 000 km:n korkeudella. Merten 
 
 Elokuvanäkymän **Tallenna kuva** piirtää PNG-kuvan osissa yhdestä simulaatiohetkestä. Kuva on vaaka- tai pystysuuntainen ja kooltaan 8K (7 680 × 4 320) tai 16K (15 360 × 8 640). Tarkempi laskenta erottaa muun muassa aurinkokennojen johtimet ja ilmakehän sävyerot. Pilvellisen maailmankartan lähdetarkkuus on 8 192 × 4 096 pikseliä. Tallennuskoko ei lisää havaintoja pilvistä tai maanpinnasta.
 
+### Kuvitteelliset maa-asemat
+
+Frost Valley, Atlantic Cape ja Copper Ridge ovat tätä harjoitusta varten suunniteltuja asemia. Kolmiulotteinen geometria, maisema, kyltit, laitteiden sijoittelu ja valaistus luodaan ohjelmallisesti. Pääheijastimen halkaisija on 13 m, vara-antennin 8 m. Asematyypin ja kokoluokan viitteinä käytettiin [NASAn maa-asemaesimerkkiä Alaskasta](https://www.nasa.gov/image-article/north-pole-alaska/) ja [Near Space Network -kuvausta](https://www.nasa.gov/goddard/esc/near-space-network/). Asemat eivät kuvaa näiden laitosten sijainteja, pohjapiirroksia tai toimintaa.
+
+Kunkin aseman oma ylilento käyttää samaa pyörivän pallomaisen Maan ja 550 km:n ympyräradan mallia kuin taivasnäkymä. Paikallinen suunta, korkeuskulma ja etäisyys lasketaan samasta havaintovektorista. Mallin pohjoissuunta on kohti paikallista +Z-akselia. Asemilla on eri esimerkkiradat. Palvelu ei käytä todellisten asemien varauksia, säätietoja tai telemetriaa.
+
+Riskikortit liittävät kuvitteellisia havaintoja mission olemassa oleviin suojaus- ja arviointitietoihin. Niiden jäsennyksessä taustana on [NIST IR 8401](https://csrc.nist.gov/pubs/ir/8401/final). Esimerkkihavainto tai kohteen avaaminen ei tallenna arviota eikä muuta todennustilaa.
+
 ### Monikerroseristeen generointiprompti
 
 OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.
