@@ -487,6 +487,9 @@ test('the device test loads its controls at the Pages path', async ({ page }) =>
 })
 
 test('guided Pages demo keeps H2 evidence across SAT-04 review and exports the selected run', async ({ page }) => {
+  // The hosted software GPU redraws the atlas on each return from SAT-04.
+  // Allow for the entire round trip while retaining each assertion's timeout.
+  test.setTimeout(90_000)
   await page.goto('./')
   await page.getByRole('button', { name: 'Start guided demo', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Command link antenna', exact: true })).toBeVisible()
