@@ -2,6 +2,10 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 test('English view localizes the 3D demo, evidence, exercises, and assessment controls', async ({ page }) => {
+  // This route crosses two 3D views, the matrix, a decision, a save and a reload.
+  // Stop continuous redraws on the software GPU. Keep each assertion's timeout.
+  test.setTimeout(120_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('?lang=en')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveTitle('Orbit Atlas — Satellite Security Atlas')
