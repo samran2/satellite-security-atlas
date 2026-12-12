@@ -41,6 +41,8 @@ When Echo-01 enters Earth's shadow, the camera adjusts its exposure. A faint ban
 
 Choose **Start guided demo** to follow the command link into the receiver cutaway and the H2 decision. After an accepted decision, choose **Review results and write report**. You can check SAT-04 and select **Return to H2 exercise** without losing your draft during that visit. **Save exercise report** opens the saved run for download. Save before ending the tour or reloading.
 
+Each new report keeps the mission name, dataset version, exercise title, decision question and control names from that run. Later edits to the mission leave these details intact. Earlier reports identify when names come from the current dataset. The importer rejects duplicate event IDs within a run and events assigned to a different exercise.
+
 1. Select the **Command link** marker and open the **Command receiver** cutaway.
 2. Select **Earlier command repeats**, open **SAT-04**, and check the acceptance criteria. Switch to the control matrix and return to the same part.
 3. Open **Exercises → H2 Incomplete key rotation**. Play the timeline until the decision point, compare the fictional observations, and save an exercise memo. Open the saved memo and choose **Download exercise report** to export that run as Markdown.

@@ -11,6 +11,8 @@ import { ReferenceLink } from './Inspector.tsx'
 import { saveJson } from './download.ts'
 
 const fieldLabels: Record<string, string> = {
+  context: 'Harjoitusajon tiedot', seed: 'Harjoituksen siemen', completedAt: 'Valmistunut', decision: 'Päätös',
+  observationIds: 'Raporttiin valitut havainnot', followUp: 'Avoimet kysymykset ja jatkotoimet', controlIds: 'Suojausviitteet',
   title: 'Otsikko', name: 'Nimi', id: 'Tunniste', segment: 'Osa-alue', function: 'Suojaustehtävä', referenceRaw: 'Alkuperäinen viite',
   role: 'Vastuurooli', design: 'Suunnittelu', observations: 'Havainnot', acceptance: 'Hyväksymisehto', date: 'Päiväys',
   originalStatus: 'Tuotu tila', evidence: 'Näyttö', evidenceId: 'Näyttöviite', reviewer: 'Arvioija', assessedOn: 'Arviointipäivä',

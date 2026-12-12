@@ -2,7 +2,7 @@ import { t } from '../i18n.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, Clock3, Crosshair, Download, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react'
-import { decide, initialExerciseState, makeTimeline, seek } from '../domain/exercise.ts'
+import { decide, initialExerciseState, makeTimeline, reportContext, reportEventIssue, seek } from '../domain/exercise.ts'
 import type { Exercise, Mission } from '../domain/mission.ts'
 import type { ExerciseRun, Workspace } from '../domain/schema.ts'
 import type { UpdateWorkspace } from '../domain/useWorkspace.ts'
@@ -102,6 +102,7 @@ export function Exercises({ mission, exercise, player, workspace, update, choose
       id: crypto.randomUUID(), missionId: mission.id, exerciseId: exercise.id, seed: timeline.seed, completedAt: new Date().toISOString(),
       decision: decision.label, reason: reason.trim(), events: timeline.events,
       observationIds, followUp: followUp.trim(), controlIds: [...new Set(exercise.controls)],
+      context: reportContext(mission, exercise, timeline.question),
     }
     savingId.current = report.id
     try {
@@ -172,9 +173,12 @@ export function Exercises({ mission, exercise, player, workspace, update, choose
         <h3>{t("Tallennetut harjoitusmuistiot")}</h3>
         {reports.map(report => {
           const current = guided && report.id === savedId && complete
+          const issue = reportEventIssue(report)
+          if (issue) return <p key={report.id} className="warning-text">{issue}</p>
           const observations = reportObservations(report)
           return <details className="saved-item" key={report.id} open={current || undefined}>
-            <summary>{report.exerciseId} · {report.completedAt.slice(0, 10)} {clock(report.completedAt)} · {t(report.decision)}</summary>
+            <summary>{report.exerciseId} · {report.completedAt.slice(0, 10)} {clock(report.completedAt)} · {report.id.slice(0, 8)} · {t(report.decision)}</summary>
+            {report.context && <p>{t(report.context.missionName)} · {t(report.context.exerciseTitle)} · {t('Aineistoversio')} {report.context.datasetVersion}</p>}
             <p>{report.reason}</p>
             {observations.length > 0 && <ul>{observations.map(item => <li key={item.id}>
               <strong>{t(item.source)}</strong> · <span className="mono">{clock(item.time)}</span>{' '}

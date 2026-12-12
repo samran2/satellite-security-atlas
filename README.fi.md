@@ -57,6 +57,8 @@ Kun Echo-01 lentää Maan varjoon, kameran valotus muuttuu vähitellen. Yöhoris
 
 **Aloita ohjattu demo** vie komentolinkistä vastaanottimen leikkaukseen ja H2:n päätöspisteeseen. Valitse hyväksytyn päätöksen jälkeen **Tarkista tulokset ja kirjoita raportti**. Voit tarkistaa SAT-04:n hyväksymisehdon ja palata samaan luonnokseen painikkeella **Palaa H2-harjoitukseen**. Tallenna muistio ennen kierroksen päättämistä tai sivun päivittämistä.
 
+Uusi raportti säilyttää mission nimen, aineistoversion, harjoituksen otsikon, päätöskysymyksen ja suojausten nimet sellaisina kuin ne olivat tallennushetkellä. Aiemmissa raporteissa kerrotaan, jos nimet haetaan nykyisestä aineistosta. Tuonti hylkää saman ajon sisällä toistuvat tapahtumatunnukset ja toiseen harjoitukseen kuuluvat tapahtumat.
+
 1. Valitse antennin 3D-nimilappu **Komentolinkki** ja avaa **Komentovastaanotin** leikkauskuvassa. Kierrä kohdetta vetämällä tai nuolinäppäimillä 3D-näkymän ollessa fokuksessa.
 2. Avaa **Aiemman komennon toistuminen**, valitse **SAT-04** ja lue tuoreustarkistuksen hyväksymisehto. Avaa suojausmatriisi ja palaa **Näytä 3D:ssä** -toiminnolla tai selaimen Takaisin-painikkeella.
 3. Avaa **Harjoitukset → H2 Keskeneräinen avainvaihto**. Käytä näkymän alareunan aikajanaa. Vertaile molempien päiden havaintoja ja kirjaa päätös sekä perustelu. Tallenna harjoitusmuistio. Avaa tallennettu muistio ja lataa yksittäisen ajon Markdown-raportti.

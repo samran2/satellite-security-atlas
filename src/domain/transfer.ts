@@ -2,10 +2,11 @@ import { z } from 'zod'
 import { MAX_TRANSFER_BYTES } from './limits.ts'
 import { t } from '../i18n.ts'
 import { demoMission } from '../data/mission.ts'
+import { reportEventIssue } from './exercise.ts'
 import { referenceKeys } from './mission.ts'
 import type { Mission } from './mission.ts'
 import { missionSchema, schemaErrorMessage } from './schema.ts'
-import type { Assessment, Evidence, Workspace } from './schema.ts'
+import type { Assessment, Evidence, ExerciseRun, Workspace } from './schema.ts'
 import { latestAssessment, migrateWorkspace, missionList, validateWorkspace } from './workspace.ts'
 import { readWorkbook, stableImportId } from './xlsx.ts'
 
@@ -38,6 +39,11 @@ function equal(left: unknown, right: unknown) { return JSON.stringify(normalized
 
 function display(value: unknown, key: string, seed: unknown) {
   if (value === undefined || value === null || value === '') return '—'
+  if (key === 'context') {
+    const saved = value as NonNullable<ExerciseRun['context']>
+    return [t(saved.missionName), saved.datasetVersion, t(saved.exerciseTitle), t(saved.question),
+      ...Object.entries(saved.controlTitles).map(([id, title]) => `${id} · ${t(title)}`)].join(' / ')
+  }
   if (typeof value === 'string') return translatedFields.has(key) || value === seed ? t(value) : value
   if (Array.isArray(value) && value.some(item => typeof item === 'object')) {
     return t(value.length === 1 ? '{count} tietue' : '{count} tietuetta', { count: value.length })
@@ -124,6 +130,10 @@ export function exportWorkspace(workspace: Workspace) {
 export function planJson(base: Workspace, text: string) {
   if (new TextEncoder().encode(text).length > MAX_TRANSFER_BYTES) throw new Error(t('Tiedostokoko ylittää 6 MiB.'))
   const incoming = readEnvelope(text)
+  for (const run of incoming.runs) {
+    const issue = reportEventIssue(run)
+    if (issue) throw new Error(issue)
+  }
   const operations: Operation[] = []
   for (const mission of incoming.missions) {
     const old = missionList(base).find(item => item.id === mission.id)

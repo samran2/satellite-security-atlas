@@ -95,7 +95,18 @@ const exerciseRun = z.strictObject({
   id: identifier, missionId: identifier, exerciseId: identifier, seed: z.number().int().min(1).max(2147483647), completedAt: moment,
   decision: label, reason: note, events: z.array(exerciseEventSchema).min(1).max(60),
   observationIds: z.array(identifier).max(60).optional(), followUp: note.optional(), controlIds: z.array(identifier).max(200).optional(),
+  context: z.strictObject({
+    missionName: label, datasetVersion: label, exerciseTitle: label, question: label,
+    controlTitles: z.record(identifier, label),
+  }).optional(),
 }).refine(run => {
+  if (!run.context) return true
+  const titles = run.context.controlTitles
+  const ids = new Set(run.controlIds)
+  return ids.size === run.controlIds?.length && ids.size === Object.keys(titles).length
+    && [...ids].every(id => Object.hasOwn(titles, id))
+}, { path: ['controlIds'], message: t('Harjoitusajon suojausviitteet ja suojausten nimet eivät vastaa toisiaan.') })
+.refine(run => {
   if (!run.observationIds) return true
   const observations = new Set(run.events.filter(event => event.phase !== 'Päätöspiste').map(event => event.id))
   return new Set(run.observationIds).size === run.observationIds.length && run.observationIds.every(id => observations.has(id))

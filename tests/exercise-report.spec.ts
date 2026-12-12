@@ -46,9 +46,42 @@ test('H2 exports the selected evidence in English after a reload', async ({ page
   expect(report).toContain('### Link continuity test log')
   expect(report).toContain('**Uncertainty** Check when the status arrived')
   expect(report).toContain('Confirm the timestamp during the next review.')
-  expect(report).toContain('SAT-04, SAT-19, SAT-20, SAT-21')
+  expect(report).toContain('**Dataset version** ' + demoMission.datasetVersion)
+  expect(report).toContain('## Decision question\n\nWhat evidence do you need before resuming command operations?')
+  expect(report.split('## Control references\n\n')[1].trim().split('\n')).toEqual([
+    '- **SAT-04** Command authenticity and freshness',
+    '- **SAT-19** Key usage boundaries',
+    '- **SAT-20** Key rotation state reconciliation',
+    '- **SAT-21** Controlled key replacement',
+  ])
   expect(report).not.toContain('Ground station rotation log')
   expect(report).not.toContain('Command receiver test log')
+
+  const updated = {
+    ...demoMission, name: 'Updated mission', datasetVersion: '1.2',
+    exercises: demoMission.exercises.map(item => ({ ...item, title: 'Updated exercise' })),
+    controls: demoMission.controls.map(item => ({ ...item, title: 'Updated control' })),
+  }
+  await page.goto('/?nakym%C3%A4=data&lang=en')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'revision.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'kiertorata.mission', version: 1, mission: updated })),
+  })
+  await page.getByText('Mission · Updated mission', { exact: false }).click()
+  await page.getByLabel('Accept incoming change', { exact: true }).check()
+  await page.getByRole('button', { name: 'Apply import' }).click()
+  await expect(page.getByText('Selected data imported into the local workspace.')).toBeVisible()
+  await page.goto('/?nakym%C3%A4=exercises&harjoitus=H2&lang=en')
+  await expect(page.getByRole('heading', { name: 'Updated exercise' })).toBeVisible()
+  await page.locator('summary').filter({ hasText: 'H2 ·' }).click()
+  expect(await downloadReport(page, 'H2', 'Download exercise report')).toBe(report)
+  await page.goto('/?nakym%C3%A4=exercises&harjoitus=H2&lang=fi')
+  await page.locator('summary').filter({ hasText: 'H2 ·' }).click()
+  const translated = await downloadReport(page, 'H2', 'Lataa harjoitusraportti')
+  expect(translated).toContain('# Harjoitusmuistio · H2 · Keskeneräinen avainvaihto')
+  expect(translated).toContain('**SAT-04** Komentojen aitous ja tuoreus')
+  expect(translated).toContain('Compare the receiver status with the continuity log.')
+  expect(translated).not.toContain('Updated')
 })
 
 test('H4 exports the product provenance evidence in Finnish', async ({ page }) => {
@@ -76,7 +109,13 @@ test('H4 exports the product provenance evidence in Finnish', async ({ page }) =
   expect(report).toContain('### Jakelurekisteri')
   expect(report).toContain('### Korvatun tuotteen muistio')
   expect(report).toContain('Vahvista oikea prosessointiversio.')
-  expect(report).toContain('SAT-16, SAT-17, SAT-18')
+  expect(report).toContain('**Aineistoversio** ' + demoMission.datasetVersion)
+  expect(report).toContain('## Päätöskysymys\n\nMiten estät poikkeavan datatuotteen jatkokäytön?')
+  expect(report.split('## Suojausviitteet\n\n')[1].trim().split('\n')).toEqual([
+    '- **SAT-16** Datatuotteen alkuperäketju',
+    '- **SAT-17** Datatuotteen eheyden tarkistus',
+    '- **SAT-18** Virheellisen tuotteen korvaus',
+  ])
   expect(report).not.toContain('Tuotteen eheyden tarkistus')
 })
 
@@ -105,6 +144,7 @@ test('earlier workspaces still export one report at a time', async ({ page }) =>
   expect(report).toContain('Aiempi harjoitus H2.')
   expect(report).toContain('**Missio** Echo-01')
   expect(report).toContain('Tallennetussa muistiossa ei ole havaintovalintaa.')
+  expect(report).toContain('Tämän vanhan raportin mission ja harjoituksen nimet tulevat nykyisestä aineistosta.')
   expect(report).toContain('## Tarkistukset päätöksen jälkeen')
   expect(report).toContain('Tuloksen tarkistus · Tarkistettu')
   expect(report).toContain('SAT-04, SAT-19, SAT-20, SAT-21')

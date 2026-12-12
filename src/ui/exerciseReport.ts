@@ -1,9 +1,10 @@
 import { t } from '../i18n.ts'
+import { reportEventIssue } from '../domain/exercise.ts'
 import type { Mission } from '../domain/mission.ts'
 import type { ExerciseEvent, ExerciseRun } from '../domain/schema.ts'
 
 function markdownLine(line: string) {
-  return line.trim()
+  return line.trim().replace(/[\r\n]+/g, ' ')
     .replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
     .replace(/[\\`*_[\]#|~=]/g, '\\$&')
     .replace(/^[-+]/, '\\$&')
@@ -35,13 +36,17 @@ function observationText(event: ExerciseEvent) {
 }
 
 export function reportObservations(run: ExerciseRun) {
+  const issue = reportEventIssue(run)
+  if (issue) throw new Error(issue)
   if (run.observationIds === undefined) return run.events.filter(event => event.phase === 'Tuloksen tarkistus')
   const selectedIds = new Set(run.observationIds)
   return run.events.filter(event => selectedIds.has(event.id))
 }
 
 export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
+  const context = run.context
   const exercise = mission.exercises.find(item => item.id === run.exerciseId)
+  const title = context?.exerciseTitle ?? exercise?.title
   const controlIds = run.controlIds ?? exercise?.controls ?? []
   const observations = reportObservations(run)
   const evidence = observations.filter(event => event.phase !== 'Tuloksen tarkistus')
@@ -52,15 +57,19 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
     : outcomes.length ? 'Päätöstä edeltäviä havaintoja ei valittu.' : 'Havaintoja ei valittu.'
 
   return [
-    `# ${t('Harjoitusmuistio')} · ${markdownLine(run.exerciseId)}${exercise ? ` · ${markdownLine(t(exercise.title))}` : ''}`,
+    `# ${t('Harjoitusmuistio')} · ${markdownLine(run.exerciseId)}${title ? ` · ${markdownLine(t(title))}` : ''}`,
     '',
     t('Harjoitusaineisto on synteettistä.'),
     '',
-    `- **${t('Missio')}** ${markdownLine(t(mission.name))}`,
+    `- **${t('Missio')}** ${markdownLine(t(context?.missionName ?? mission.name))}`,
+    ...(context ? [`- **${t('Aineistoversio')}** ${markdownLine(context.datasetVersion)}`] : []),
     `- **${t('Harjoitusajon tunnus')}** ${markdownLine(run.id)}`,
     `- **${t('Valmistunut')}** ${utc(run.completedAt)}`,
     `- **${t('Harjoituksen siemen')}** ${run.seed}`,
     '',
+    ...(context
+      ? [`## ${t('Päätöskysymys')}`, '', paragraphs(t(context.question)), '']
+      : [t('Tämän vanhan raportin mission ja harjoituksen nimet tulevat nykyisestä aineistosta.'), '']),
     `## ${t('Päätös')}`,
     '',
     paragraphs(t(run.decision)),
@@ -83,7 +92,10 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
     '',
     `## ${t('Suojausviitteet')}`,
     '',
-    controlIds.length ? controlIds.map(markdownLine).join(', ') : t('Suojausviitteitä ei kirjattu.'),
+    ...(!run.controlIds ? [t('Tämän vanhan raportin suojausviitteet tulevat nykyisestä harjoituksesta.'), ''] : []),
+    ...(context && controlIds.length
+      ? controlIds.map(id => `- **${markdownLine(id)}** ${markdownLine(t(context.controlTitles[id]))}`)
+      : [controlIds.length ? controlIds.map(markdownLine).join(', ') : t('Suojausviitteitä ei kirjattu.')]),
     '',
   ].join('\n')
 }

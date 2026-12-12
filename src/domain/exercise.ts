@@ -1,11 +1,30 @@
 import { scripts } from '../data/exerciseScripts.ts'
 import type { Decision, ExerciseScript } from '../data/exerciseScripts.ts'
-import type { Exercise } from './mission.ts'
-import type { ExerciseEvent } from './schema.ts'
+import { t } from '../i18n.ts'
+import type { Exercise, Mission } from './mission.ts'
+import type { ExerciseEvent, ExerciseRun } from './schema.ts'
 
 export interface Timeline { events: ExerciseEvent[]; gate: number; question: string; decisions: Decision[]; seed: number }
 export interface ExerciseState { index: number; decision?: string; attempted?: string }
 export const initialExerciseState: ExerciseState = { index: 0 }
+
+export function reportContext(mission: Mission, exercise: Exercise, question: string) {
+  const referenced = new Set(exercise.controls)
+  return {
+    missionName: mission.name, datasetVersion: mission.datasetVersion,
+    exerciseTitle: exercise.title, question,
+    controlTitles: Object.fromEntries(mission.controls.filter(item => referenced.has(item.id)).map(item => [item.id, item.title])),
+  }
+}
+
+// Check incoming files and exports separately from opening local storage.
+// One ambiguous record from an earlier version must not block other reports.
+export function reportEventIssue(run: ExerciseRun) {
+  const unique = new Set(run.events.map(event => event.id)).size === run.events.length
+  if (!unique || run.events.some(event => event.exerciseId !== run.exerciseId)) {
+    return t('Harjoitusajon {id} tapahtumatunnus toistuu tai tapahtuma kuuluu toiseen harjoitukseen.', { id: run.id })
+  }
+}
 
 function provideScript(exercise: Exercise): ExerciseScript {
   const found = scripts[exercise.id]
