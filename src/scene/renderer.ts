@@ -65,6 +65,7 @@ export class AtlasRenderer {
   private autoFit = true
   private cinema: { previous: CameraPose; fitted: boolean; start: number; tracking: boolean } | null = null
   private readonly trackingDirection = new Spherical().setFromVector3(homeDirection)
+  private portrait = false
   private pivot: { start: number; from: Vector3; to: Vector3; focusFrom: Vector3; focusTo: Vector3 } | null = null
   private state: SceneState
   private lastDrag: number | null = null
@@ -138,6 +139,7 @@ export class AtlasRenderer {
       this.pivot = null
     } else if (this.cinema) {
       const { previous, fitted } = this.cinema
+      this.setEarthPortrait(false)
       this.cinema = null
       this.autoFit = fitted
       this.setCamera(new Vector3(...previous.position), new Vector3(...previous.target), true)
@@ -146,9 +148,18 @@ export class AtlasRenderer {
     this.invalidate()
   }
 
+  setEarthPortrait(enabled: boolean) {
+    if (!this.cinema || enabled === this.portrait) return
+    this.portrait = enabled
+    this.model.root.visible = !enabled
+    this.controls.enablePan = !enabled
+    this.resumeTracking()
+  }
+
   resumeTracking() {
     if (!this.cinema) return
-    this.cinema.tracking = true
+    this.cinema.tracking = !this.portrait
+    if (this.portrait) this.setCamera(this.earth.portraitPosition(), new Vector3(), true)
     this.cinema.start = this.earth.elapsedSeconds
     this.invalidate()
   }
@@ -224,6 +235,7 @@ export class AtlasRenderer {
     if (this.interiorVisible()) void this.model.loadInterior().then(() => {
       if (!this.stopped) this.layoutParts()
     }).catch(() => this.events.failure())
+    if (this.cinema) return
     if (options.pose) {
       this.autoFit = false
       this.setCamera(new Vector3(...options.pose.position), new Vector3(...options.pose.target), true)
@@ -474,7 +486,9 @@ export class AtlasRenderer {
         this.camera.updateProjectionMatrix()
       }
     }
-    this.earth.update(t, this.camera)
+    this.earth.update(t, this.camera, this.portrait)
+    this.canvas.dataset.cameraSubject = this.portrait ? 'earth' : this.skyTarget ?? 'spacecraft'
+    this.renderer.toneMappingExposure = this.interiorVisible() ? 1.19 : 1.19 * (1 + 6 * this.earth.darkAdaptation)
     if (this.earth.eventInfo && !this.framedReplay) {
       this.framedReplay = true
       this.lookAtBody('Starlink')

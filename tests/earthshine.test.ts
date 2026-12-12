@@ -2,8 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AmbientLight, DirectionalLight, Scene, Vector3 } from 'three'
 import { EARTH_RADIUS_KM, ORBIT_RADIUS_KM } from '../src/scene/circularOrbit.ts'
-import { earthshineDaylight } from '../src/scene/earthshine.ts'
+import { earthshineDaylight, eclipseAdaptation } from '../src/scene/earthshine.ts'
 import { lightSatellite } from '../src/scene/lighting.ts'
+
+test('exposure adapts only after sunset and smoothly recovers on sunrise', () => {
+  const edge = -Math.sqrt(1 - (EARTH_RADIUS_KM / ORBIT_RADIUS_KM) ** 2)
+  assert.equal(eclipseAdaptation(1), 0)
+  assert.equal(eclipseAdaptation(edge - 0.004), 0)
+  assert.ok(Math.abs(eclipseAdaptation(edge - 0.0275) - 0.5) < 1e-10)
+  assert.equal(eclipseAdaptation(edge - 0.055), 1)
+  assert.equal(eclipseAdaptation(-1), 1)
+})
 
 test('Earthshine follows the sunlit part of the footprint at orbital altitude', () => {
   const nightEdge = -Math.sqrt(1 - (EARTH_RADIUS_KM / ORBIT_RADIUS_KM) ** 2)

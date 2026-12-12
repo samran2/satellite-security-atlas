@@ -24,7 +24,11 @@ const viewOptions = [
 ] as const
 
 const motionKey = 'kiertorata-taustaliike'
-const cinemaRequested = () => new URLSearchParams(location.search).get('view') === 'cinema'
+type CinemaView = 'cinema' | 'earth' | null
+function cinemaRequested(): CinemaView {
+  const view = new URLSearchParams(location.search).get('view')
+  return view === 'cinema' || view === 'earth' ? view : null
+}
 
 function qualityFromUrl(): Quality {
   const value = new URLSearchParams(location.search).get('quality')
@@ -72,12 +76,13 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
   const [cinema, setCinema] = useState(cinemaRequested)
   const cinemaButton = useRef<HTMLButtonElement>(null)
   const immersive = Boolean(cinema && openSky && status === 'ready')
-  function changeCinema(enabled: boolean) {
+  const portrait = immersive && cinema === 'earth'
+  function changeCinema(view: CinemaView) {
     const url = new URL(location.href)
-    if (enabled) url.searchParams.set('view', 'cinema')
+    if (view) url.searchParams.set('view', view)
     else url.searchParams.delete('view')
     history.replaceState(history.state, '', url)
-    setCinema(enabled)
+    setCinema(view)
   }
   useEffect(() => {
     const restore = () => setCinema(cinemaRequested())
@@ -92,7 +97,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || document.fullscreenElement) return
       event.stopImmediatePropagation()
-      changeCinema(false)
+      changeCinema(null)
     }
     window.addEventListener('keydown', escape, true)
     return () => {
@@ -101,6 +106,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       cinemaButton.current?.focus({ preventScroll: true })
     }
   }, [immersive, engine])
+  useEffect(() => { engine.current?.setEarthPortrait(portrait) }, [engine, portrait])
   const [generation, setGeneration] = useState(0)
   const [backgroundMotion, setBackgroundMotion] = useState<boolean | null>(() => {
     try {
@@ -180,8 +186,8 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
     <section ref={stageRef} className={immersive ? 'stage cinema' : 'stage'} aria-label={t("Mission 3D-näkymä")} data-render-state={status} data-quality={quality}>
       <div className="sky" aria-hidden="true" data-playing={backgroundPlaying} />
       <div className="scene-host" ref={host}>
-        <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t("Kierrettävä 3D-satelliitti")}
-          aria-description={t("Kierrä nuolilla ja zoomaa plus- tai miinusnäppäimellä. Kohdeluettelo on mission tietokortissa.")}
+        <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t(portrait ? 'Koko maapallo' : 'Kierrettävä 3D-satelliitti')}
+          aria-description={t(immersive ? 'Kierrä nuolilla ja zoomaa plus- tai miinusnäppäimellä. Palaa atlakseen Esc-näppäimellä.' : 'Kierrä nuolilla ja zoomaa plus- tai miinusnäppäimellä. Kohdeluettelo on mission tietokortissa.')}
           className={status === 'failed' ? 'canvas-failed' : undefined} onKeyDown={event => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-'].includes(event.key)) event.preventDefault()
             const step = 0.12
@@ -217,13 +223,14 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       </div>
 
       {openSky && status === 'ready' && <div className="view-tools">
-        <button type="button" ref={cinemaButton} className="button cinema-trigger" title={t('Elokuvanäkymä')} aria-label={t('Elokuvanäkymä')} onClick={() => changeCinema(true)}>
+        <button type="button" ref={cinemaButton} className="button cinema-trigger" title={t('Elokuvanäkymä')} aria-label={t('Elokuvanäkymä')} onClick={() => changeCinema('cinema')}>
           <Clapperboard size={17} aria-hidden="true" /><span>{t('Elokuvanäkymä')}</span>
         </button>
         {!immersive && <OrbitalSkyMenu engine={engine} />}
       </div>}
       {immersive && <CinemaControls stage={stageRef} playing={backgroundPlaying} toggle={toggleBackground}
-        track={() => engine.current?.resumeTracking()} exit={() => changeCinema(false)} />}
+        portrait={portrait} switchView={() => changeCinema(portrait ? 'cinema' : 'earth')}
+        track={() => engine.current?.resumeTracking()} exit={() => changeCinema(null)} />}
       <div className="stage-left" hidden={replay} aria-label={t("Tietokerrokset ja kameran työkalut")}>
         <div role="group" aria-label={t("Tietokerrokset")} className="vertical-tools">
           {layerOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className="tool-icon" title={t(label)} aria-label={t(label)} aria-pressed={route.layer === id} onClick={() => onLayer(id)}><Icon size={18} /></button>)}
@@ -270,8 +277,9 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
   )
 }
 
-function CinemaControls({ stage, playing, toggle, track, exit }: {
+function CinemaControls({ stage, playing, toggle, track, exit, portrait, switchView }: {
   stage: RefObject<HTMLElement | null>; playing: boolean; toggle: () => void; track: () => void; exit: () => void
+  portrait: boolean; switchView: () => void
 }) {
   const [full, setFull] = useState(false)
   const [idle, setIdle] = useState(false)
@@ -297,6 +305,8 @@ function CinemaControls({ stage, playing, toggle, track, exit }: {
     }
   }, [stage])
   const motion = t(playing ? 'Pysäytä liike' : 'Jatka liikettä')
+  const subject = t(portrait ? 'Palaa satelliittiin' : 'Koko maapallo')
+  const reset = t(portrait ? 'Palauta maapallon näkymä' : 'Seuraa satelliittia')
   const expand = t(full ? 'Poistu koko näytöstä' : 'Koko näyttö')
   const screen = async () => {
     try {
@@ -306,7 +316,10 @@ function CinemaControls({ stage, playing, toggle, track, exit }: {
   }
   return <div className="cinema-controls" data-idle={idle} role="group" aria-label={t('Elokuvanäkymä')}>
     <button type="button" title={motion} aria-label={motion} onClick={toggle}>{playing ? <Pause /> : <Play />}</button>
-    <button type="button" title={t('Seuraa satelliittia')} aria-label={t('Seuraa satelliittia')} onClick={track}><Crosshair /></button>
+    <button type="button" title={reset} aria-label={reset} onClick={track}><Crosshair /></button>
+    <button type="button" className="cinema-subject" title={subject} aria-label={subject} onClick={switchView}>
+      {portrait ? <Box /> : <Globe2 />}<span>{portrait ? 'Echo-01' : t('Maa')}</span>
+    </button>
     {document.fullscreenEnabled && <button type="button" title={expand} aria-label={expand} onClick={screen}>{full ? <Minimize /> : <Maximize />}</button>}
     <button type="button" title={t('Sulje elokuvanäkymä')} aria-label={t('Sulje elokuvanäkymä')} onClick={exit}><X /></button>
   </div>

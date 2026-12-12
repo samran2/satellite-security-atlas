@@ -413,13 +413,17 @@ HYG Database v4.1
 Star catalogue by David Nash / Astronexus.
 https://github.com/astronexus/HYG-Database/blob/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv
 
-The adapted catalogue data in src/scene/groundStars.json is licensed
-under Creative Commons Attribution-ShareAlike 4.0 International.
+The adapted catalogue data in src/scene/groundStars.json and
+src/scene/orbitalStars.json is licensed under Creative Commons
+Attribution-ShareAlike 4.0 International.
 https://creativecommons.org/licenses/by-sa/4.0/
 
-The adaptation keeps stars of magnitude 3.5 and brighter near the
+The ground view keeps stars of magnitude 3.5 and brighter near the
 simulated sky window, records their names or Hipparcos identifiers,
 and rounds their J2000 right ascension and declination to six decimals.
+The orbital view keeps the full sky through visual magnitude 4.5,
+excludes the Sun and retains visual magnitude and J2000 right ascension
+and declination in hours and degrees rounded to five decimal places.
 
 NASA/JPL Horizons On-Line Ephemeris System
 ----------------------------------------------------------------

@@ -5,6 +5,9 @@ import type { Response } from '@playwright/test'
 const earthDetailTile = /\/media\/earth-detail-\d+-\d+\.webp$/
 
 test('Cinema follows Echo-01 on the orbit clock, hands off to the viewer and restores the atlas', async ({ page }) => {
+  // Keep the entire interaction affordable on the hosted software GPU. Ultra
+  // still exercises the same shader, shadows, supersampling and detail tiles.
+  await page.setViewportSize({ width: 512, height: 320 })
   await page.goto('?view=cinema&quality=ultra&lang=en')
   const stage = page.locator('.stage.cinema')
   const canvas = stage.locator('canvas')
@@ -49,6 +52,51 @@ test('Cinema respects reduced motion and Light quality on narrow displays', asyn
   expect(await canvas.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 })
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Cinema view', exact: true })).toBeInViewport()
+})
+
+test('Whole Earth uses a separate camera and returns to the paused spacecraft', async ({ page }) => {
+  await page.setViewportSize({ width: 520, height: 360 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('?view=earth&lang=en&quality=ultra')
+  const canvas = page.locator('.cinema canvas')
+  await expect(canvas).toHaveAttribute('data-camera-subject', 'earth')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
+  await expect(canvas).toHaveAttribute('data-draw-calls', '1')
+  await canvas.press('ArrowLeft')
+  await canvas.press('+')
+  await page.getByRole('button', { name: 'Reset Earth view' }).click()
+  await page.getByRole('button', { name: 'Return to satellite', exact: true }).click()
+  await expect(canvas).toHaveAttribute('data-camera-subject', 'spacecraft')
+  await expect(canvas).toHaveAttribute('data-orbit-seconds', '0.000')
+  await expect.poll(() => canvas.evaluate(surface => Number(surface.dataset.drawCalls))).toBeGreaterThan(1)
+  await page.getByRole('button', { name: 'Whole Earth', exact: true }).click()
+  await expect(page).toHaveURL(url => url.searchParams.get('view') === 'earth')
+  await expect(canvas).toHaveAttribute('data-draw-calls', '1')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.stage canvas')).toHaveAttribute('data-camera-subject', 'spacecraft')
+})
+
+test('the orbital star field loads in eclipse and fades out in daylight', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 })
+  await page.clock.install({ time: new Date('2026-12-12T13:00:00Z') })
+  const stars = /\/assets\/orbitalStars-[\w-]+\.js$/
+  const requests: string[] = []
+  const errors: string[] = []
+  page.on('request', request => { if (stars.test(request.url())) requests.push(request.url()) })
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('?view=cinema&quality=light')
+  const canvas = page.locator('.cinema canvas')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
+  const calls = () => canvas.evaluate(surface => Number(surface.dataset.drawCalls))
+  const daytime = await calls()
+  expect(requests).toHaveLength(0)
+  await page.clock.fastForward(1_300_000)
+  await expect.poll(calls).toBe(daytime + 1)
+  expect(requests).toHaveLength(1)
+  await page.clock.fastForward(3_100_000)
+  await expect.poll(calls).toBe(daytime)
+  expect(errors).toEqual([])
 })
 
 test('English production build serves the 3D view and deep links at the Pages path', async ({ page }) => {

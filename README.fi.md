@@ -35,9 +35,13 @@ npm run preview
 
 ## Elokuvanäkymä
 
+[Koko maapallo](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=fi) näkyy virtuaalikamerasta 34 000 km:n korkeudelta. Avaa näkymä valitsemalla **Maa**, kierrä kuvaa vetämällä ja lähennä nipistämällä tai hiiren rullalla. Palaa seurantalentoon valitsemalla **Echo-01**. Kummassakin näkymässä kello käy samaa tahtia. Koko maapallon näkymä avautuu päivän puolelta, joten näkyvät mantereet riippuvat kellonajasta. Merten, pilvien ja ilmakehän vertailukuvana käytettiin [Apollo 17:n valokuvaa AS17-148-22727](https://images.nasa.gov/details/as17-148-22727).
+
 Valitse **Elokuvanäkymä** taivaankappalevalikon vierestä. Ohjaimet häviävät kolmen sekunnin kuluttua ja ilmestyvät uudelleen hiirtä liikuttamalla tai näyttöä napauttamalla. Vedä kuvaa, kun haluat itse ohjata kameraa. **Seuraa satelliittia** palauttaa seurannan. **Pysäytä liike** pysäyttää sekä lennon että kameran. Palaa atlakseen Esc-näppäimellä tai sulkemispainikkeella.
 
 Lämpöeristeen poimut heijastavat valoa katselusuunnan mukaan. Maasta heijastuva valo himmenee, kun aurinkoinen maanpinta katoaa satelliitin horisontin taakse. Pilvien yksityiskohdat NASAn kuvan erotuskyvyn alapuolella on simuloitu. Satelliitin asento on havainnollinen ja pintamateriaalien ominaisuudet perustuvat kuva-arvioihin.
+
+Kun Echo-01 lentää Maan varjoon, kameran valotus muuttuu vähitellen. Yöhorisontissa näkyy himmeä [ilmahehku](https://science.nasa.gov/earth/earth-observatory/waves-in-airglow-79817/). Tähtien sijainnit perustuvat 925 tähden otokseen [HYG-luettelosta](https://github.com/astronexus/HYG-Database). Tähtien kirkkaus, rungon yövalaistus ja ilmahehkun voimakkuus ovat arvioita.
 
 ## Viiden minuutin demo
 

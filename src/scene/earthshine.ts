@@ -29,6 +29,14 @@ function makeTwilightTable() {
 
 const twilight = makeTwilightTable()
 
+// Open the simulated camera exposure gradually after the entire Sun has set.
+// The ramp spans about three degrees of further descent below the limb.
+export function eclipseAdaptation(solarZenithCosine: number): number {
+  const below = -solarZenithCosine - horizonCosine
+  const x = Math.max(0, Math.min(1, (below - 0.005) / 0.045))
+  return x * x * (3 - 2 * x)
+}
+
 export function earthshineDaylight(solarZenithCosine: number): number {
   if (solarZenithCosine <= -horizonCosine) return 0
   if (solarZenithCosine >= horizonCosine) return Math.min(1, solarZenithCosine)

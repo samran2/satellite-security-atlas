@@ -9,6 +9,7 @@ import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from '.
 import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
 import { createEarthDetailTiles } from './earthDetailTiles.ts'
+import { eclipseAdaptation } from './earthshine.ts'
 import { orbitalEphemeris, siderealGreenwichRadians } from './orbitalEphemeris.ts'
 
 type StarlinkOverlay = ReturnType<typeof import('./starlinkOverlay.ts').createStarlinkOverlay>
@@ -20,6 +21,10 @@ const orbitInclination = 97.6 * Math.PI / 180
 const startingPhase = 24 * Math.PI / 180
 const radiusRatio = ORBIT_RADIUS_KM / EARTH_RADIUS_KM
 const earthAngularRadius = Math.asin(1 / radiusRatio)
+// A separate virtual camera, 34,000 km above the surface. The simulation
+// clock and the spacecraft's own orbit continue underneath this view.
+const portraitRadius = 1 + 34_000 / EARTH_RADIUS_KM
+const portraitTangent = 1 / Math.sqrt(portraitRadius * portraitRadius - 1)
 const cameraPitch = Math.PI / 2 - earthAngularRadius - 4.5 * Math.PI / 180
 const pitchCos = Math.cos(cameraPitch)
 const pitchSin = Math.sin(cameraPitch)
@@ -41,6 +46,8 @@ const fragmentShader = /* glsl */ `
 varying vec2 screen;
 uniform sampler2D earthMap;
 uniform sampler2D cloudShape;
+uniform float darkAdaptation;
+uniform bool portrait;
 uniform sampler2D nightLights;
 uniform bool nightLightsReady;
 uniform sampler2D waterMask;
@@ -71,7 +78,7 @@ void main() {
     vec3 surface = origin + distance * ray;
     color = earthSurface(surface, ray, distance, rayDx, rayDy);
   } else {
-    vec3 space = drawCelestialBodies(vec3(0.0013, 0.0022, 0.0053), ray);
+    vec3 space = portrait ? vec3(0.0) : drawCelestialBodies(vec3(0.0013, 0.0022, 0.0053), ray);
     color = approach > 0.0 ? atmosphericLimb(space, tangentPoint, tangentRadiusSquared, ray) : space;
     if (approach > 0.0 && clearance > -edge) {
       float distance = approach - sqrt(max(clearance, 0.0));
@@ -82,7 +89,7 @@ void main() {
 
   float lowerFade = mix(0.78, 1.0, smoothstep(-1.0, -0.55, screen.y));
   float vignette = 1.0 - 0.06 * min(dot(screen, screen), 1.5);
-  gl_FragColor = vec4(color * lowerFade * vignette, 1.0);
+  gl_FragColor = vec4(portrait ? color : color * lowerFade * vignette, 1.0);
   #include <colorspace_fragment>
 }
 `
@@ -97,6 +104,7 @@ export function createOrbitalEarth(
   // Choose the illustrative orbit's node once so the first tracking view starts near dawn.
   const sunAtEpoch = orbitalEphemeris(epoch, [ORBIT_RADIUS_KM, 0, 0]).find(body => body.id === 'sun')
   const solarRightAscension = sunAtEpoch ? Math.atan2(sunAtEpoch.direction[1], sunAtEpoch.direction[0]) : 0
+  const solarDeclination = sunAtEpoch ? Math.asin(sunAtEpoch.direction[2]) : 0
   const startingArc = Math.atan2(Math.sin(startingPhase) * Math.cos(orbitInclination), Math.cos(startingPhase))
   const orbitNode = solarRightAscension - Math.PI / 3 - startingArc
   const orbitRadialAtZero = new Vector3(Math.cos(orbitNode), 0, -Math.sin(orbitNode))
@@ -116,6 +124,8 @@ export function createOrbitalEarth(
   const cameraOrientation = new Quaternion()
   const celestial = createCelestialProjection(epochMs, earthAngularRadius)
   const detail = createEarthDetailTiles(invalidate)
+  let stars: ReturnType<typeof import('./orbitalStars.ts').createOrbitalStars> | undefined
+  let requestedStars = false
   let archive: StarlinkOverlay | null = null
   let archiveFailed = false
   let mapReady = false
@@ -125,6 +135,8 @@ export function createOrbitalEarth(
     earthTileAnisotropy: { value: Math.min(4, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
     cloudShape: { value: cloudRelief() },
+    darkAdaptation: { value: 0 },
+    portrait: { value: false },
     nightLights: { value: null as Texture | null },
     nightLightsReady: { value: false },
     waterMask: { value: null as Texture | null },
@@ -279,6 +291,12 @@ export function createOrbitalEarth(
     get sunDirection() { return celestial.sunDirection },
     get earthDirection() { return celestial.earthDirection },
     get solarVisibility() { return celestial.solarVisibility },
+    get darkAdaptation() { return uniforms.darkAdaptation.value },
+    portraitPosition() {
+      // Start slightly off the subsolar point so the limb retains its relief.
+      const azimuth = solarRightAscension + Math.PI / 2 + 0.24
+      return new Vector3().setFromSphericalCoords(12, Math.PI / 2 - solarDeclination - 0.08, azimuth)
+    },
     get earthIllumination() { return celestial.earthIllumination },
     directionToBody(id: string) {
       if (id === 'Starlink' && archive?.direction.lengthSq()) {
@@ -306,7 +324,7 @@ export function createOrbitalEarth(
       synchronizeClock()
       invalidate()
     },
-    update(now: number, camera: PerspectiveCamera) {
+    update(now: number, camera: PerspectiveCamera, portrait: boolean) {
       if (!ready) return
       const liveSeconds = resumedAt === null ? 0 : Math.max(0, now - resumedAt) / 1000
       const limit = archive?.durationSeconds ?? Infinity
@@ -326,11 +344,17 @@ export function createOrbitalEarth(
       viewBasis.makeBasis(horizonRight, horizonUp, horizonForward.negate())
       modelToInertial.setFromRotationMatrix(viewBasis).multiply(inverseReference)
       inertialToModel.copy(modelToInertial).invert()
-      cameraOrientation.copy(modelToInertial).multiply(camera.quaternion)
+      uniforms.portrait.value = portrait
+      if (portrait) {
+        cameraOrientation.copy(camera.quaternion)
+        uniforms.origin.value.copy(camera.position).setLength(portraitRadius)
+      } else cameraOrientation.copy(modelToInertial).multiply(camera.quaternion)
       const forward = uniforms.forwardRay.value.set(0, 0, -1).applyQuaternion(cameraOrientation)
       const right = uniforms.rightRay.value.set(1, 0, 0).applyQuaternion(cameraOrientation)
       const up = uniforms.upRay.value.set(0, 1, 0).applyQuaternion(cameraOrientation)
-      const vertical = Math.tan(camera.getEffectiveFOV() * Math.PI / 360)
+      const vertical = portrait
+        ? portraitTangent * (camera.position.length() / 12) / (0.84 * Math.min(uniforms.aspect.value, 1))
+        : Math.tan(camera.getEffectiveFOV() * Math.PI / 360)
       uniforms.halfFrustum.value = vertical
       uniforms.pixelAngle.value = 2 * vertical / viewportHeight
       uniforms.greenwich.value = (startingGreenwich + earthRotationRate * elapsed) % turn
@@ -340,6 +364,18 @@ export function createOrbitalEarth(
         greenwich: uniforms.greenwich.value, now,
       })
       celestial.update(elapsed, satelliteKm, inertialToModel, forward, right, up, horizontal, vertical)
+      const solarCosine = radial.dot(celestial.inertialSun)
+      const adaptation = portrait ? 0 : eclipseAdaptation(solarCosine)
+      uniforms.darkAdaptation.value = adaptation
+      if (adaptation > 0 && !requestedStars) {
+        requestedStars = true
+        void import('./orbitalStars.ts').then(({ createOrbitalStars }) => {
+          if (disposed) return
+          stars = createOrbitalStars(scene, epochMs)
+          invalidate()
+        }).catch(() => { /* Keep Earth and the ephemeris available offline. */ })
+      }
+      stars?.update(uniforms.origin.value, modelToInertial, adaptation, camera, viewportHeight, celestial.bodies)
       archive?.update(elapsed, satelliteKm, forward, right, up, horizontal, vertical)
       displayedSeconds = elapsed
       if (elapsed === limit) {
@@ -351,6 +387,7 @@ export function createOrbitalEarth(
       disposed = true
       document.removeEventListener('visibilitychange', synchronizeClock)
       archive?.dispose()
+      stars?.dispose()
       detail.dispose()
       mesh.removeFromParent()
       uniforms.earthMap.value?.dispose()

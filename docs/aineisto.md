@@ -46,6 +46,12 @@ Elokuvanäkymässä kamera seuraa satelliittia pienen kaaren poikki. Kameran lii
 
 Päiväkuvan vaaleiden pilvialueiden hienovarjostus perustuu kahteen eri mittakaavan laskennalliseen pintakuvioon. Ne pysyvät Maan koordinaateissa, ja varjostus seuraa Auringon suuntaa. Historiallinen mosaiikki määrää pilvialueiden sijainnin. Pienten pilvimuotojen korkeuksia ja säätilaa ei tunneta. Ilmakehän mallissa lähellä kameraa oleva ilma vaimentaa horisontin takaa saapuvaa valoa. Hajavalo ja kameran valotus ovat likiarvoja.
 
+Maan varjossa kamera lisää valotusta asteittain Auringon painuttua kokonaan horisontin alle. Happiatomien vihertävän ilmahehkun mallissa valo syntyy 80–100 km korkeudella, voimakkaimmin 90 km korkeudella. Hohde riippuu säteen kulkemasta matkasta kerroksessa ja Maan peitosta. Kerroksen muoto ja valotus ovat havainnollisia. [NASAn kuvaus ilmahehkusta](https://science.nasa.gov/earth/earth-observatory/waves-in-airglow-79817/)
+
+Tähtiluettelo [orbitalStars.json](../src/scene/orbitalStars.json) sisältää 925 tähden sijainnit ja kirkkaudet magnitudiin 4,5 asti. Ote perustuu David Nashin ja Astronexuksen [HYG v4.1 -aineistoon](https://github.com/astronexus/HYG-Database/blob/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv). Luettelon muokkaus julkaistaan samalla [CC BY-SA 4.0 -lisenssillä](https://creativecommons.org/licenses/by-sa/4.0/). J2000-koordinaatit muunnetaan havaintopäivän koordinaatistoon. Tähtien ominaisliikettä ei lasketa. Maa, Kuu ja satelliitin rakenne peittävät taakseen jäävät tähdet.
+
+Koko maapallon näkymä käyttää omaa kameraa 34 000 km:n korkeudella. Merten sininen, pilvien huippuvalot ja reunan sävyt tarkistettiin [Apollo 17:n valokuvaa AS17-148-22727](https://images.nasa.gov/details/as17-148-22727) vasten. Kuva on visuaalinen vertailukohta. Maapallon pintaa, pilviä ja auringonvaloa piirretään samasta pallomallista kuin matalan kiertoradan näkymässä. Näkyvät alueet vaihtelevat UTC-ajan ja kamerakulman mukaan.
+
 ### Monikerroseristeen generointiprompti
 
 OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.

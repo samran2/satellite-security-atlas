@@ -98,6 +98,8 @@ body:has(.stage.cinema) { overflow: hidden; }
 .cinema-controls button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: white; border-radius: 50%; }
 .cinema-controls button:hover { color: var(--accent); background: #d3eeff1a; }
 .cinema-controls svg { width: 18px; height: 18px; }
+.cinema-controls .cinema-subject { width: auto; padding: 0 13px; display: flex; gap: 8px; align-items: center; border-radius: 22px; background: #d3eeff12; font-size: 12px; font-weight: 560; white-space: nowrap; }
+@media (max-width: 325px) { .cinema-controls .cinema-subject span { display: none; } }
 .cinema-controls[data-idle=true]:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .stage.cinema:has([data-idle=true]) canvas { cursor: none; }
 @media (prefers-reduced-motion: no-preference) {

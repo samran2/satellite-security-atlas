@@ -1,6 +1,6 @@
 # Orbit Atlas
 
-[Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Watch Echo-01 in Cinema view](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=en) · [Suomenkielinen README](README.fi.md)
+[Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Watch Echo-01 in Cinema view](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=en) · [Whole Earth](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=en) · [Suomenkielinen README](README.fi.md)
 
 Orbit Atlas is a browser-based 3D security atlas for a fictional radar Earth observation mission. The exterior models the long SAR array, five solar panel sections, and slender boom shown in public images of ICEYE Gen4. Coverglass on the solar cells catches sunlight differently from the exposed strip between them. The radar face has a fine repeating pattern visible in close-up. The avionics, interior and exercises are illustrative. [ICEYE Gen4 reference](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
@@ -14,9 +14,13 @@ Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=e
 
 ### Cinema view
 
+Select **Earth** in Cinema view to see the full disk from a virtual camera 34,000 km above the surface. Drag to rotate the view, scroll or pinch to zoom, and choose **Echo-01** to resume tracking. The two cameras share the simulation clock. The portrait starts near the sunlit side, so the continents in view vary with UTC. [Apollo 17 photograph AS17-148-22727](https://images.nasa.gov/details/as17-148-22727) was the visual reference for ocean colour, cloud highlights and the atmospheric rim. Both cameras render the globe from the mapped NASA composite.
+
 Choose **Cinema view** next to **Solar system** to follow the spacecraft without labels. The controls fade after three seconds. Move the pointer or tap the screen to bring them back. Drag to take over the camera, then choose **Track satellite** to resume tracking. **Pause motion** stops the flight and camera together. Press **Esc** or use **Exit cinema view** to return to the atlas. The full-screen button appears in browsers that support it.
 
 The spacecraft's thermal blanket has raised folds and a reflective outer film. Earthshine fades as the sunlit part of the surface slips below the spacecraft's horizon. The camera moves independently of the orbit. Small cloud-top details inside the historical image are simulated and respond to the Sun's direction. The scene uses an illustrative attitude and materials estimated from public images.
+
+When Echo-01 enters Earth's shadow, the camera adjusts its exposure. A faint band of [atmospheric airglow](https://science.nasa.gov/earth/earth-observatory/waves-in-airglow-79817/) follows the night horizon. The eclipse view uses 925 catalogued stars through magnitude 4.5. Earth and the Moon obscure stars behind them. Star brightness, night fill and airglow intensity are illustrative. [HYG v4.1 by David Nash / Astronexus](https://github.com/astronexus/HYG-Database) · [Catalogue attribution and changes](public/kolmannen-osapuolen-lisenssit.txt)
 
 ## Orbital risks
 

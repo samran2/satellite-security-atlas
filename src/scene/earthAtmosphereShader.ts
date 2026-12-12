@@ -62,6 +62,27 @@ vec3 scatteredLight(vec2 column, vec3 incoming, vec3 ray, vec3 viewTransmission)
   return loss * (1.65 * incoming * phase + diffuseSky);
 }
 
+vec3 nightAirglow(vec3 tangentPoint, float impactSquared, vec3 ray, vec3 farTransmission) {
+  // An oxygen-emitting layer centered at 90 km, tapering to zero at 80 and 100 km.
+  const float inner = 1.0 + 80.0 / ${EARTH_RADIUS_KM}.0;
+  const float outer = atmosphereTop;
+  float start = sqrt(max(inner * inner - impactSquared, 0.0));
+  float end = sqrt(max(outer * outer - impactSquared, 0.0));
+  float mid = 0.5 * (end + start);
+  float halfSpan = 0.5 * (end - start);
+  // Integrate the parabolic density along the actual spherical chord. It is
+  // quartic in ray distance, so three-point Gauss–Legendre integration is exact.
+  vec3 distances = mid + halfSpan * vec3(-0.77459667, 0.0, 0.77459667);
+  vec3 layer = clamp((impactSquared - inner * inner + distances * distances) / (outer * outer - inner * inner), 0.0, 1.0);
+  float column = halfSpan * dot(4.0 * layer * (1.0 - layer), vec3(5.0, 8.0, 5.0) / 9.0);
+  float sunAtTangent = dot(tangentPoint, sunlight);
+  float sunOffset = mid * dot(ray, sunlight);
+  vec2 night = 1.0 - smoothstep(-0.16, 0.0, sunAtTangent + vec2(-sunOffset, sunOffset));
+  // Near emission is above the dense lower atmosphere. Far emission passes
+  // through it, and the solid Earth blocks it for surface-intersecting rays.
+  return darkAdaptation * column * vec3(0.025, 0.109, 0.015) * (night.x + farTransmission * night.y);
+}
+
 vec3 atmosphericLimb(vec3 space, vec3 tangentPoint, float tangentRadiusSquared, vec3 ray) {
   if (tangentRadiusSquared >= atmosphereTop * atmosphereTop) return space;
   float tangentRadius = max(1.0, sqrt(tangentRadiusSquared));
@@ -77,7 +98,9 @@ vec3 atmosphericLimb(vec3 space, vec3 tangentPoint, float tangentRadiusSquared, 
   vec3 farSun = mix(solarBeam(tangentPoint + 0.70 * offset), solarBeam(tangentPoint + 2.45 * offset), 0.12);
   vec3 incoming = (nearSun + halfTransmission * farSun) / (1.0 + halfTransmission);
   vec3 viewTransmission = halfTransmission * halfTransmission;
-  return space * viewTransmission + scatteredLight(column, incoming, ray, viewTransmission);
+  vec3 limb = space * viewTransmission + scatteredLight(column, incoming, ray, viewTransmission);
+  if (darkAdaptation > 0.0) limb += nightAirglow(tangentPoint, tangentRadiusSquared, ray, viewTransmission);
+  return limb;
 }
 
 vec2 equirectangularGradient(vec3 point, vec3 ray, float distance, vec3 rayGradient) {
@@ -143,7 +166,8 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   vec3 viewTransmission = transmittance(column);
   // The day texture remains the terrain's reflectance. Diffuse twilight fades into the unlit surface.
   float diffuse = smoothstep(-0.15, 0.27, solarCosine);
-  vec3 ambient = vec3(0.0014) + vec3(0.074, 0.084, 0.101) * diffuse;
+  vec3 ambient = vec3(0.0014) + darkAdaptation * vec3(0.004, 0.006, 0.010)
+    + vec3(0.074, 0.084, 0.101) * diffuse;
   vec3 surfaceSun = 1.65 * solarBeam(point);
   vec3 direct = max(solarCosine, 0.0) * surfaceSun;
   vec3 surfaceIrradiance = (ambient + direct) * viewTransmission;
@@ -153,11 +177,30 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   float daylightBalance = 0.95 * smoothstep(0.085, 0.37, solarCosine);
   vec3 surfaceColor = albedo * mix(surfaceIrradiance, vec3(brightness), daylightBalance);
   float neutralAlbedo = min(min(albedo.r, albedo.g), albedo.b);
+  float chroma = max(max(albedo.r, albedo.g), albedo.b) - neutralAlbedo;
+  float photographicDay = smoothstep(0.12, 0.42, solarCosine) * smoothstep(0.08, 0.32, viewCosine);
+  float waterCoverage = 0.0;
+  if (waterMaskReady && solarCosine > 0.0 && viewCosine > 0.0 && (neutralAlbedo < 0.30 || photographicDay > 0.0)) {
+    waterCoverage = textureGrad(waterMask, uv, uvDx, uvDy).r;
+  }
+  if (photographicDay > 0.0) {
+    // The global composite skews violet over dark water. Balance those pixels
+    // separately so shallow seas, desert tones, and cloud whites retain detail.
+    float blueWater = waterCoverage * (1.0 - smoothstep(0.018, 0.21, neutralAlbedo))
+      * smoothstep(0.0, 0.055, albedo.b - albedo.r);
+    surfaceColor *= mix(vec3(1.0), vec3(0.68, 1.16, 0.93), photographicDay * blueWater);
+    float dryLand = (1.0 - waterCoverage) * smoothstep(0.07, 0.30, albedo.r - albedo.b);
+    surfaceColor *= mix(vec3(1.0), vec3(1.035, 0.97, 1.025), photographicDay * dryLand);
+    if (portrait) surfaceColor *= mix(vec3(1.0), vec3(0.84, 0.76, 0.97), photographicDay * dryLand);
+    float cloudWhite = smoothstep(0.075, 0.36, neutralAlbedo) * (1.0 - smoothstep(0.09, 0.25, chroma));
+    float grey = dot(surfaceColor, vec3(0.2126, 0.7152, 0.0722));
+    vec3 whiteBalanced = 1.18 * mix(surfaceColor, vec3(grey), 0.45);
+    surfaceColor = mix(surfaceColor, whiteBalanced, photographicDay * cloudWhite);
+  }
   float cover = smoothstep(0.027, 0.20, neutralAlbedo)
     * (1.0 - smoothstep(0.78, 0.95, abs(point.y)))
     * smoothstep(0.04, 0.21, viewCosine) * smoothstep(0.0, 0.12, solarCosine);
   if (cover > 0.0) {
-    float chroma = max(max(albedo.r, albedo.g), albedo.b) - neutralAlbedo;
     cover *= 1.0 - smoothstep(0.075, 0.32, chroma);
     float edgeLight = 1.0 - smoothstep(0.15, 0.78, neutralAlbedo);
     surfaceColor *= 1.0 + cover * (0.85 + 0.85 * edgeLight) * cloudShading(point, uv, uvDx, uvDy);
@@ -171,7 +214,6 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   if (waterMaskReady && solarCosine > 0.0 && viewCosine > 0.0 && neutralAlbedo < 0.30) {
     float glint = oceanGlint(point, ray, solarCosine, viewCosine);
     if (glint > 0.0) {
-      float waterCoverage = textureGrad(waterMask, uv, uvDx, uvDy).r;
       // The observed composite already includes clouds and sea ice. Use the
       // weakest linear-light channel to estimate how much open water is visible.
       float clearWater = waterCoverage * (1.0 - smoothstep(0.016, 0.30, neutralAlbedo));
@@ -193,6 +235,14 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     incoming = mix(incoming, solarBeam(point - 1.90 * columnStep), upperWeight);
   }
   vec3 airlight = scatteredLight(column, incoming, ray, viewTransmission);
+  if (portrait) {
+    float slant = (1.0 - smoothstep(0.05, 0.58, viewCosine)) * smoothstep(0.04, 0.35, solarCosine);
+    airlight *= vec3(1.0) + slant * vec3(0.14, 0.32, 0.48);
+  }
+  if (darkAdaptation > 0.0) {
+    vec3 tangentPoint = point + viewCosine * ray;
+    airlight += nightAirglow(tangentPoint, dot(tangentPoint, tangentPoint), ray, vec3(0.0));
+  }
   return surfaceColor + airlight;
 }
 `
