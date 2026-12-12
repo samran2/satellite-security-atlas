@@ -1,5 +1,5 @@
 import {
-  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
+  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3, Vector4,
 } from 'three'
 import type { PerspectiveCamera, Scene, Texture } from 'three'
 import { celestialDiscShader } from './celestialDiscShader.ts'
@@ -35,9 +35,10 @@ const worldUp = new Vector3(0, 1, 0)
 
 const vertexShader = /* glsl */ `
 varying vec2 screen;
+uniform vec4 frameWindow;
 
 void main() {
-  screen = position.xy;
+  screen = frameWindow.xy + position.xy * frameWindow.zw;
   gl_Position = vec4(position.xy, 0.999, 1.0);
 }
 `
@@ -137,6 +138,7 @@ export function createOrbitalEarth(
     cloudShape: { value: cloudRelief() },
     darkAdaptation: { value: 0 },
     portrait: { value: false },
+    frameWindow: { value: new Vector4(0, 0, 1, 1) },
     nightLights: { value: null as Texture | null },
     nightLightsReady: { value: false },
     waterMask: { value: null as Texture | null },
@@ -292,6 +294,7 @@ export function createOrbitalEarth(
     get earthDirection() { return celestial.earthDirection },
     get solarVisibility() { return celestial.solarVisibility },
     get darkAdaptation() { return uniforms.darkAdaptation.value },
+    frameWindow: uniforms.frameWindow.value,
     portraitPosition() {
       // Start slightly off the subsolar point so the limb retains its relief.
       const azimuth = solarRightAscension + Math.PI / 2 + 0.24

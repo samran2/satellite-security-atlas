@@ -52,6 +52,8 @@ Tähtiluettelo [orbitalStars.json](../src/scene/orbitalStars.json) sisältää 9
 
 Koko maapallon näkymä käyttää omaa kameraa 34 000 km:n korkeudella. Merten sininen, pilvien huippuvalot ja reunan sävyt tarkistettiin [Apollo 17:n valokuvaa AS17-148-22727](https://images.nasa.gov/details/as17-148-22727) vasten. Kuva on visuaalinen vertailukohta. Maapallon pintaa, pilviä ja auringonvaloa piirretään samasta pallomallista kuin matalan kiertoradan näkymässä. Näkyvät alueet vaihtelevat UTC-ajan ja kamerakulman mukaan.
 
+Elokuvanäkymän **Tallenna kuva** piirtää PNG-kuvan osissa yhdestä simulaatiohetkestä. Kuva on vaaka- tai pystysuuntainen ja kooltaan 8K (7 680 × 4 320) tai 16K (15 360 × 8 640). Tarkempi laskenta erottaa muun muassa aurinkokennojen johtimet ja ilmakehän sävyerot. Pilvellisen maailmankartan lähdetarkkuus on 8 192 × 4 096 pikseliä. Tallennuskoko ei lisää havaintoja pilvistä tai maanpinnasta.
+
 ### Monikerroseristeen generointiprompti
 
 OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.

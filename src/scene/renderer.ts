@@ -66,6 +66,8 @@ export class AtlasRenderer {
   private cinema: { previous: CameraPose; fitted: boolean; start: number; tracking: boolean } | null = null
   private readonly trackingDirection = new Spherical().setFromVector3(homeDirection)
   private portrait = false
+  private capturing = false
+  private playing = false
   private pivot: { start: number; from: Vector3; to: Vector3; focusFrom: Vector3; focusTo: Vector3 } | null = null
   private state: SceneState
   private lastDrag: number | null = null
@@ -126,8 +128,48 @@ export class AtlasRenderer {
   }
 
   setBackgroundPlaying(playing: boolean) {
-    this.earth.setPlaying(playing)
+    this.playing = playing
+    if (!this.capturing) this.earth.setPlaying(playing)
     this.invalidate()
+  }
+
+  async saveFrame(size: 8 | 16, signal: AbortSignal, progress: (value: number) => void) {
+    if (this.capturing || !this.cinema || !this.earth.ready) throw new Error('Frame unavailable')
+    this.capturing = true
+    this.earth.setPlaying(false)
+    this.controls.enabled = false
+    try {
+      const { renderFrame } = await import('./renderFrame.ts')
+      signal.throwIfAborted()
+      if (this.contextLost || this.stopped) throw new Error('Renderer unavailable')
+      const vertical = this.width < this.height
+      const width = (vertical ? 540 : 960) * size
+      const height = (vertical ? 960 : 540) * size
+      const lens = this.camera.clone()
+      lens.aspect = width / height
+      lens.updateProjectionMatrix()
+      return await renderFrame(this.renderer, this.scene, this.camera, this.earth.frameWindow, width, height, signal, progress, async () => {
+        this.earth.resize(width, height)
+        // Freeze both the orbit and the map residency before the first band.
+        // A newly visible tile must not appear halfway down the saved frame.
+        const deadline = performance.now() + 30_000
+        for (;;) {
+          signal.throwIfAborted()
+          if (this.contextLost || this.stopped || performance.now() > deadline) throw new Error('Frame unavailable')
+          this.earth.update(performance.now(), lens, this.portrait)
+          if (this.earth.refinement !== 'loading') return lens
+          await new Promise(resolve => setTimeout(resolve, 40))
+        }
+      })
+    } finally {
+      this.capturing = false
+      if (!this.stopped && !this.contextLost) {
+        this.controls.enabled = true
+        this.resize()
+        this.earth.setPlaying(this.playing)
+        this.invalidate()
+      }
+    }
   }
 
   setCinema(active: boolean) {
@@ -289,6 +331,7 @@ export class AtlasRenderer {
   }
 
   private resize = () => {
+    if (this.capturing) return
     const oldAspect = this.camera.aspect
     this.width = Math.max(this.host.clientWidth, 1)
     this.height = Math.max(this.host.clientHeight, 1)
@@ -311,10 +354,11 @@ export class AtlasRenderer {
       this.renderer.shadowMap.enabled = shadows
       this.renderer.shadowMap.needsUpdate = shadows
     }
-    const cap = quality === 'light' ? 1 : quality === 'high' ? 1.85 : this.width < 600 ? 1.22 : 1.5
+    const cap = quality === 'light' ? 1 : quality === 'high' ? 2 : this.width < 600 ? 1.22 : 1.5
     // Downsample thin rails and cell traces even on a 1x display, with a bounded pixel budget.
     const sampleScale = this.cinema && quality === 'high' ? Math.min(1.6, Math.sqrt(3200000 / (this.width * this.height))) : 1
-    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, sampleScale), cap)
+    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, sampleScale), cap,
+      7680 / Math.max(this.width, this.height), Math.sqrt(7680 * 4320 / (this.width * this.height)))
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
     if (this.canvas.width !== Math.floor(this.width * ratio) || this.canvas.height !== Math.floor(this.height * ratio)) {
       this.renderer.setSize(this.width, this.height, false)
@@ -466,7 +510,7 @@ export class AtlasRenderer {
 
   private draw = (t: number) => {
     this.frame = 0
-    if (this.stopped || document.hidden) return
+    if (this.stopped || document.hidden || this.capturing) return
     if (this.pivot) {
       const step = Math.min(1, (t - this.pivot.start) / 490)
       const weight = 1 - (1 - Math.max(0, step)) ** 3

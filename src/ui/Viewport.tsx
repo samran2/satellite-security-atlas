@@ -2,7 +2,8 @@ import { language, t } from '../i18n.ts'
 import { ORBIT_ALTITUDE_KM, ORBIT_SPEED_KM_PER_S } from '../scene/circularOrbit.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import { Box, ChevronDown, CircleHelp, Clapperboard, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
+import { Box, Camera, ChevronDown, CircleHelp, Clapperboard, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
+import { saveBlob } from './download.ts'
 import type { Mission } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, Route, View } from '../domain/navigation.ts'
 import type { AtlasRenderer } from '../scene/renderer.ts'
@@ -228,7 +229,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
         </button>
         {!immersive && <OrbitalSkyMenu engine={engine} />}
       </div>}
-      {immersive && <CinemaControls stage={stageRef} playing={backgroundPlaying} toggle={toggleBackground}
+      {immersive && <CinemaControls stage={stageRef} engine={engine} playing={backgroundPlaying} toggle={toggleBackground}
         portrait={portrait} switchView={() => changeCinema(portrait ? 'cinema' : 'earth')}
         track={() => engine.current?.resumeTracking()} exit={() => changeCinema(null)} />}
       <div className="stage-left" hidden={replay} aria-label={t("Tietokerrokset ja kameran työkalut")}>
@@ -277,12 +278,39 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
   )
 }
 
-function CinemaControls({ stage, playing, toggle, track, exit, portrait, switchView }: {
+function CinemaControls({ stage, engine, playing, toggle, track, exit, portrait, switchView }: {
+  engine: RefObject<AtlasRenderer | null>
   stage: RefObject<HTMLElement | null>; playing: boolean; toggle: () => void; track: () => void; exit: () => void
   portrait: boolean; switchView: () => void
 }) {
   const [full, setFull] = useState(false)
   const [idle, setIdle] = useState(false)
+  const [choices, setChoices] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [failed, setFailed] = useState(false)
+  const capture = useRef<AbortController | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const busy = progress !== null
+  useEffect(() => () => capture.current?.abort(), [])
+  async function save(size: 8 | 16) {
+    if (!engine.current || capture.current) return
+    const request = new AbortController()
+    capture.current = request
+    setFailed(false)
+    setProgress(0)
+    try {
+      const blob = await engine.current.saveFrame(size, request.signal, setProgress)
+      if (!request.signal.aborted) saveBlob((portrait ? 'earth-' : 'echo-01-') + size + 'k.png', blob)
+      setChoices(false)
+    } catch {
+      setFailed(!request.signal.aborted)
+      setChoices(!request.signal.aborted)
+    } finally {
+      capture.current = null
+      setProgress(null)
+      trigger.current?.focus({ preventScroll: true })
+    }
+  }
   useEffect(() => {
     const surface = stage.current
     if (!surface) return
@@ -314,13 +342,25 @@ function CinemaControls({ stage, playing, toggle, track, exit, portrait, switchV
       else await stage.current?.requestFullscreen()
     } catch { /* Cinema still fills the viewport when the browser denies full screen. */ }
   }
-  return <div className="cinema-controls" data-idle={idle} role="group" aria-label={t('Elokuvanäkymä')}>
-    <button type="button" title={motion} aria-label={motion} onClick={toggle}>{playing ? <Pause /> : <Play />}</button>
-    <button type="button" title={reset} aria-label={reset} onClick={track}><Crosshair /></button>
-    <button type="button" className="cinema-subject" title={subject} aria-label={subject} onClick={switchView}>
+  return <div className="cinema-controls" data-idle={idle && !choices} role="group" aria-label={t('Elokuvanäkymä')}>
+    <button type="button" disabled={busy} title={motion} aria-label={motion} onClick={toggle}>{playing ? <Pause /> : <Play />}</button>
+    <button type="button" disabled={busy} title={reset} aria-label={reset} onClick={track}><Crosshair /></button>
+    <button type="button" disabled={busy} className="cinema-subject" title={subject} aria-label={subject} onClick={switchView}>
       {portrait ? <Box /> : <Globe2 />}<span>{portrait ? 'Echo-01' : t('Maa')}</span>
     </button>
-    {document.fullscreenEnabled && <button type="button" title={expand} aria-label={expand} onClick={screen}>{full ? <Minimize /> : <Maximize />}</button>}
+    <button type="button" ref={trigger} title={t('Tallenna kuva')} aria-label={t('Tallenna kuva')} aria-expanded={choices} disabled={busy}
+      onClick={() => { setFailed(false); setChoices(!choices) }}><Camera /></button>
+    {choices && <div className="frame-options">
+      {busy ? <>
+        <span role="status">PNG · {progress}%</span>
+        <button type="button" onClick={() => capture.current?.abort()}>{t('Peruuta')}</button>
+      </> : <>
+        <span role="status">{failed ? t('Tallennus epäonnistui.') : 'PNG'}</span>
+        <button type="button" onClick={() => save(8)}>8K</button>
+        <button type="button" onClick={() => save(16)}>16K</button>
+      </>}
+    </div>}
+    {document.fullscreenEnabled && <button type="button" disabled={busy} title={expand} aria-label={expand} onClick={screen}>{full ? <Minimize /> : <Maximize />}</button>}
     <button type="button" title={t('Sulje elokuvanäkymä')} aria-label={t('Sulje elokuvanäkymä')} onClick={exit}><X /></button>
   </div>
 }

@@ -14,6 +14,10 @@ Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=e
 
 ### Cinema view
 
+Use the camera button **Save frame** in either view to render a PNG without controls. Choose **8K** (7,680 × 4,320) or **16K** (15,360 × 8,640). Portrait screens swap the dimensions. The camera reframes to 16∶9 or 9∶16 and the simulation pauses during rendering. **Cancel** returns to the previous playback state.
+
+Ultra HQ adapts to your display, up to 2× pixel density and an 8K frame on compatible hardware. 16K is available for stills only. The renderer computes geometry and shading at the selected resolution. The cloud-covered Earth composite has 8,192 × 4,096 source pixels across the entire globe.
+
 Select **Earth** in Cinema view to see the full disk from a virtual camera 34,000 km above the surface. Drag to rotate the view, scroll or pinch to zoom, and choose **Echo-01** to resume tracking. The two cameras share the simulation clock. The portrait starts near the sunlit side, so the continents in view vary with UTC. [Apollo 17 photograph AS17-148-22727](https://images.nasa.gov/details/as17-148-22727) was the visual reference for ocean colour, cloud highlights and the atmospheric rim. Both cameras render the globe from the mapped NASA composite.
 
 Choose **Cinema view** next to **Solar system** to follow the spacecraft without labels. The controls fade after three seconds. Move the pointer or tap the screen to bring them back. Drag to take over the camera, then choose **Track satellite** to resume tracking. **Pause motion** stops the flight and camera together. Press **Esc** or use **Exit cinema view** to return to the atlas. The full-screen button appears in browsers that support it.

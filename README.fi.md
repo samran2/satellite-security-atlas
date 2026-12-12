@@ -35,6 +35,10 @@ npm run preview
 
 ## Elokuvanäkymä
 
+Molempien näkymien kamerapainikkeella **Tallenna kuva** saat PNG-kuvan ilman ohjaimia. Valitse **8K** (7 680 × 4 320) tai **16K** (15 360 × 8 640). Pystynäytöllä mitat vaihtavat paikkaa. Kamera rajaa kuvan kuvasuhteeseen 16∶9 tai 9∶16, ja simulaatio pysähtyy laskennan ajaksi. **Peruuta** palauttaa aiemman toistotilan.
+
+Ultra HQ mukautuu näyttöön. Se käyttää enintään kaksinkertaista pikselitiheyttä ja tukee sopivalla laitteistolla enintään 8K:n kuvakokoa. 16K on käytettävissä vain yksittäiskuville. Geometria ja valaistus lasketaan valitulla tarkkuudella. Pilvellisen maapallon lähdekuvassa on 8 192 × 4 096 pikseliä koko maapallolle.
+
 [Koko maapallo](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=fi) näkyy virtuaalikamerasta 34 000 km:n korkeudelta. Avaa näkymä valitsemalla **Maa**, kierrä kuvaa vetämällä ja lähennä nipistämällä tai hiiren rullalla. Palaa seurantalentoon valitsemalla **Echo-01**. Kummassakin näkymässä kello käy samaa tahtia. Koko maapallon näkymä avautuu päivän puolelta, joten näkyvät mantereet riippuvat kellonajasta. Merten, pilvien ja ilmakehän vertailukuvana käytettiin [Apollo 17:n valokuvaa AS17-148-22727](https://images.nasa.gov/details/as17-148-22727).
 
 Valitse **Elokuvanäkymä** taivaankappalevalikon vierestä. Ohjaimet häviävät kolmen sekunnin kuluttua ja ilmestyvät uudelleen hiirtä liikuttamalla tai näyttöä napauttamalla. Vedä kuvaa, kun haluat itse ohjata kameraa. **Seuraa satelliittia** palauttaa seurannan. **Pysäytä liike** pysäyttää sekä lennon että kameran. Palaa atlakseen Esc-näppäimellä tai sulkemispainikkeella.
