@@ -54,21 +54,29 @@ vec3 scatteredLight(vec2 column, vec3 incoming, vec3 ray, vec3 viewTransmission)
   float aerosol = aerosolDepth * column.y;
   vec3 extinction = molecular + aerosol * aerosolExtinction;
   vec3 phase = (molecular * molecularPhase + aerosol * aerosolPhase) / max(extinction, vec3(0.00001));
-  return 1.65 * incoming * (1.0 - viewTransmission) * phase;
+  // Diffuse sky fill approximates light scattered again along long slant paths.
+  // Let the surviving red/green beam illuminate the blue end in twilight.
+  vec3 loss = 1.0 - viewTransmission;
+  float skylight = dot(incoming, vec3(0.23, 0.54, 0.23));
+  vec3 diffuseSky = vec3(0.012, 0.048, 0.105) * skylight * loss.b;
+  return loss * (1.65 * incoming * phase + diffuseSky);
 }
 
 vec3 atmosphericLimb(vec3 space, vec3 tangentPoint, float tangentRadiusSquared, vec3 ray) {
   if (tangentRadiusSquared >= atmosphereTop * atmosphereTop) return space;
   float tangentRadius = max(1.0, sqrt(tangentRadiusSquared));
   vec2 column = fullTangentColumn(tangentRadius);
-  // Both halves of the tangent column can cross the edge of Earth's shadow. Include
-  // the sparser, higher-altitude tails to avoid cutting off twilight at one height.
+  // The near half of the atmosphere also covers the far half. Resolve the two
+  // source terms in viewing order, including their different twilight lighting.
   vec3 offset = ray * sqrt(tangentRadius * densityScale.x);
-  vec3 mainOffset = 0.70 * offset;
-  vec3 highOffset = 2.45 * offset;
-  vec3 incoming = 0.44 * (solarBeam(tangentPoint - mainOffset) + solarBeam(tangentPoint + mainOffset))
-    + 0.06 * (solarBeam(tangentPoint - highOffset) + solarBeam(tangentPoint + highOffset));
-  vec3 viewTransmission = transmittance(column);
+  vec3 halfTransmission = transmittance(0.5 * column);
+  // At sea level this is the same near-side column length used by earthSurface.
+  vec3 nearStep = sqrt(0.5 * PI) * offset;
+  vec3 nearSun = mix(solarBeam(tangentPoint - 0.82 * nearStep), solarBeam(tangentPoint - 1.90 * nearStep),
+    (1.0 - halfTransmission.g) * 0.56);
+  vec3 farSun = mix(solarBeam(tangentPoint + 0.70 * offset), solarBeam(tangentPoint + 2.45 * offset), 0.12);
+  vec3 incoming = (nearSun + halfTransmission * farSun) / (1.0 + halfTransmission);
+  vec3 viewTransmission = halfTransmission * halfTransmission;
   return space * viewTransmission + scatteredLight(column, incoming, ray, viewTransmission);
 }
 
@@ -108,6 +116,20 @@ float oceanGlint(vec3 normal, vec3 ray, float sunCosine, float viewCosine) {
   return distribution * fresnel * masking / (4.0 * max(viewCosine, 0.0001));
 }
 
+// The composite does not resolve cloud tops at orbital viewing distances.
+// Layer two mip-filtered slopes in Earth-fixed coordinates, with whole turns
+// around longitude so both samples agree across the date line.
+float cloudShading(vec3 point, vec2 uv, vec2 dx, vec2 dy) {
+  const mat2 coarse = mat2(51.0, 38.0, -19.0, 25.5);
+  const mat2 fine = mat2(136.0, -203.0, 101.5, 68.0);
+  vec3 a = textureGrad(cloudShape, coarse * uv, coarse * dx, coarse * dy).rgb - 0.5;
+  vec3 b = textureGrad(cloudShape, fine * uv, fine * dx, fine * dy).rgb - 0.5;
+  vec3 east = normalize(vec3(point.z, 0.0, -point.x));
+  vec2 light = vec2(dot(east, sunlight), dot(cross(point, east), sunlight));
+  vec2 slope = a.gb * mat2(0.8, 0.6, -0.6, 0.8) + b.gb * mat2(0.31, -0.46, 0.46, 0.31);
+  return clamp(0.75 * a.r + 0.36 * b.r + 0.92 * dot(slope, light), -0.48, 0.48);
+}
+
 vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) {
   float longitude = atan(-point.z, point.x) - greenwich;
   float latitude = asin(clamp(point.y, -1.0, 1.0));
@@ -131,6 +153,21 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   float daylightBalance = 0.95 * smoothstep(0.085, 0.37, solarCosine);
   vec3 surfaceColor = albedo * mix(surfaceIrradiance, vec3(brightness), daylightBalance);
   float neutralAlbedo = min(min(albedo.r, albedo.g), albedo.b);
+  float cover = smoothstep(0.027, 0.20, neutralAlbedo)
+    * (1.0 - smoothstep(0.78, 0.95, abs(point.y)))
+    * smoothstep(0.04, 0.21, viewCosine) * smoothstep(0.0, 0.12, solarCosine);
+  if (cover > 0.0) {
+    float chroma = max(max(albedo.r, albedo.g), albedo.b) - neutralAlbedo;
+    cover *= 1.0 - smoothstep(0.075, 0.32, chroma);
+    float edgeLight = 1.0 - smoothstep(0.15, 0.78, neutralAlbedo);
+    surfaceColor *= 1.0 + cover * (0.85 + 0.85 * edgeLight) * cloudShading(point, uv, uvDx, uvDy);
+  }
+  // Open the midtones in low daylight, preserving deep eclipse and the
+  // physical brightness falloff at the limb. Compress only the highlights.
+  float lowSun = smoothstep(-0.09, 0.06, solarCosine) * (1.0 - smoothstep(0.12, 0.68, solarCosine));
+  surfaceColor *= 1.0 + 1.18 * lowSun;
+  float peak = max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b);
+  if (peak > 0.70) surfaceColor *= (1.0 - 0.09 / (peak - 0.4)) / peak;
   if (waterMaskReady && solarCosine > 0.0 && viewCosine > 0.0 && neutralAlbedo < 0.30) {
     float glint = oceanGlint(point, ray, solarCosine, viewCosine);
     if (glint > 0.0) {

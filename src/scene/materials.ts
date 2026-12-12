@@ -73,12 +73,12 @@ function radarTexture() {
   // The Gen4 aperture reads as a single finely patterned metallic surface.
   // Mip filtering integrates the small repeating pattern at orbital-view distance.
   const texture = paintedTexture(12, 12, ctx => {
-    ctx.fillStyle = '#41474a'
+    ctx.fillStyle = '#788286'
     ctx.fillRect(0, 0, 12, 12)
     for (const [x, y] of [[2, 1], [8, 7]]) {
-      ctx.fillStyle = '#303638'
+      ctx.fillStyle = '#434b50'
       ctx.fillRect(x - 1, y + 1, 4, 3)
-      ctx.fillStyle = '#8b9091'
+      ctx.fillStyle = '#b7c2c5'
       ctx.fillRect(x, y, 2, 3)
     }
   })
@@ -113,7 +113,10 @@ export function satelliteMaterials(onTextureReady: () => void) {
   const radar = new MeshStandardMaterial({
     map: radarMap, bumpMap: radarMap, bumpScale: 0.0013, roughness: 0.38, metalness: 0.65,
   })
-  const foil = make(0xa38858, 0.36, 0.68)
+  // A thin dielectric outer film adds a neutral glint over the warm metallized blanket.
+  const foil = new MeshPhysicalMaterial({
+    color: 0xbda16d, roughness: 0.34, metalness: 0.68, clearcoat: 0.45, clearcoatRoughness: 0.23,
+  })
   const machined = machinedSurface()
   const metal = make(0xa6a7a5, 0.39, 0.75)
   metal.roughnessMap = machined
@@ -122,10 +125,11 @@ export function satelliteMaterials(onTextureReady: () => void) {
   let disposed = false
   const blanket = new TextureLoader().load(foilUrl, texture => {
     if (disposed) return
-    foil.color.set(0xdcdcc6)
+    // Balance the amber source texture toward the pale gold of the sunlit Gen4 references.
+    foil.color.setRGB(1.0, 1.35, 1.25)
     foil.map = texture
     foil.bumpMap = texture
-    foil.bumpScale = 0.009
+    foil.bumpScale = 0.005
     foil.needsUpdate = true
     onTextureReady()
   })

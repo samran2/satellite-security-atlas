@@ -63,6 +63,8 @@ export class AtlasRenderer {
   private contextLost = false
   private firstFrame = true
   private autoFit = true
+  private cinema: { previous: CameraPose; fitted: boolean; start: number; tracking: boolean } | null = null
+  private readonly trackingDirection = new Spherical().setFromVector3(homeDirection)
   private pivot: { start: number; from: Vector3; to: Vector3; focusFrom: Vector3; focusTo: Vector3 } | null = null
   private state: SceneState
   private lastDrag: number | null = null
@@ -97,7 +99,8 @@ export class AtlasRenderer {
     this.controls.rotateSpeed = 0.65
     this.controls.zoomSpeed = 0.85
     this.controls.addEventListener('change', this.invalidate)
-    this.controls.addEventListener('start', this.cancelPivot)
+    this.controls.addEventListener('start', () => { if (!this.cinema) this.cancelPivot() })
+    canvas.addEventListener('wheel', this.cancelPivot, { passive: true })
     this.compass = host.querySelector('[data-compass-needle]')
     this.scene.add(this.model.root, this.guides)
     for (const button of host.querySelectorAll<HTMLButtonElement>('[data-scene-pin]')) {
@@ -124,6 +127,43 @@ export class AtlasRenderer {
   setBackgroundPlaying(playing: boolean) {
     this.earth.setPlaying(playing)
     this.invalidate()
+  }
+
+  setCinema(active: boolean) {
+    if (active === Boolean(this.cinema)) return
+    if (active) {
+      if (this.skyTarget) this.restoreOrbitView()
+      this.cinema = { previous: this.pose(), fitted: this.autoFit, start: this.earth.elapsedSeconds, tracking: true }
+      this.autoFit = false
+      this.pivot = null
+    } else if (this.cinema) {
+      const { previous, fitted } = this.cinema
+      this.cinema = null
+      this.autoFit = fitted
+      this.setCamera(new Vector3(...previous.position), new Vector3(...previous.target), true)
+    }
+    this.applyQuality()
+    this.invalidate()
+  }
+
+  resumeTracking() {
+    if (!this.cinema) return
+    this.cinema.tracking = true
+    this.cinema.start = this.earth.elapsedSeconds
+    this.invalidate()
+  }
+
+  private trackSpacecraft() {
+    if (!this.cinema?.tracking) return
+    // A small excursion around the spacecraft, measured on the same clock as Earth.
+    // The camera never spins the vehicle or alters its orbital attitude.
+    const time = this.motion.matches ? 0 : this.earth.elapsedSeconds - this.cinema.start
+    const azimuth = this.trackingDirection.theta + 0.21 * Math.sin(time * 0.056)
+    const polar = this.trackingDirection.phi - 0.14 - 0.064 * Math.sin(time * 0.044)
+    // Fit the near corner of the long radar array even at maximum elevation.
+    const radius = Math.max(10.61, 14.52 / this.camera.aspect) * (1 - 0.038 * Math.sin(time * 0.073))
+    this.controls.target.set(0, -0.53, 0)
+    this.camera.position.setFromSphericalCoords(radius, polar, azimuth).add(this.controls.target)
   }
 
   skySnapshot() {
@@ -218,6 +258,7 @@ export class AtlasRenderer {
     cancelAnimationFrame(this.frame)
     window.clearTimeout(this.backgroundTimer)
     this.resizeObserver.disconnect()
+    this.canvas.removeEventListener('wheel', this.cancelPivot)
     this.canvas.removeEventListener('pointerdown', this.down)
     this.canvas.removeEventListener('pointermove', this.move)
     this.canvas.removeEventListener('pointerup', this.up)
@@ -250,7 +291,7 @@ export class AtlasRenderer {
   }
 
   private applyQuality() {
-    const { quality } = this.state
+    const quality = this.cinema && this.state.quality !== 'light' ? 'high' : this.state.quality
     const enableEarthDetail = quality === 'high' || (quality === 'auto' && this.width >= 900)
     this.earth.setDetailEnabled(enableEarthDetail && this.renderer.capabilities.maxTextureSize >= 4096)
     const shadows = quality === 'high' || (quality === 'auto' && this.width >= 600)
@@ -259,7 +300,9 @@ export class AtlasRenderer {
       this.renderer.shadowMap.needsUpdate = shadows
     }
     const cap = quality === 'light' ? 1 : quality === 'high' ? 1.85 : this.width < 600 ? 1.22 : 1.5
-    const ratio = Math.min(window.devicePixelRatio || 1, cap)
+    // Downsample thin rails and cell traces even on a 1x display, with a bounded pixel budget.
+    const sampleScale = this.cinema && quality === 'high' ? Math.min(1.6, Math.sqrt(3200000 / (this.width * this.height))) : 1
+    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, sampleScale), cap)
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
     if (this.canvas.width !== Math.floor(this.width * ratio) || this.canvas.height !== Math.floor(this.height * ratio)) {
       this.renderer.setSize(this.width, this.height, false)
@@ -399,7 +442,11 @@ export class AtlasRenderer {
     this.canvas.dataset.cameraMotion = 'moving'
   }
 
-  private cancelPivot = () => { this.pivot = null; this.autoFit = false }
+  private cancelPivot = () => {
+    this.pivot = null
+    this.autoFit = false
+    if (this.cinema) this.cinema.tracking = false
+  }
 
   private invalidate = () => {
     if (!this.frame && !this.stopped && !this.contextLost && !document.hidden) this.frame = requestAnimationFrame(this.draw)
@@ -416,6 +463,7 @@ export class AtlasRenderer {
       if (step === 1) this.pivot = null
       else this.invalidate()
     }
+    this.trackSpacecraft()
     this.controls.update()
     this.guides.getObjectByName('reticle')?.quaternion.copy(this.camera.quaternion)
     if (this.skyTarget) {
@@ -442,7 +490,7 @@ export class AtlasRenderer {
       }
     }
     if (this.earth.ready && this.lighting.setOrbitLight(this.earth.sunDirection, this.earth.earthDirection, this.earth.solarVisibility)) this.renderer.shadowMap.needsUpdate = true
-    if (!this.skyTarget) this.updateLabels()
+    if (!this.skyTarget && !this.cinema) this.updateLabels()
     if (this.compass) this.compass.style.transform = `rotate(${Math.round(-this.controls.getAzimuthalAngle() * 180 / Math.PI)}deg)`
     this.renderer.render(this.scene, this.camera)
     if (this.earth.ready && !this.canvas.dataset.earthBaseReadyAt) {
@@ -451,7 +499,7 @@ export class AtlasRenderer {
       delete this.canvas.dataset.earthBaseReadyAt
     }
     this.earth.refineAfterFirstFrame()
-    this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : 'idle'
+    this.canvas.dataset.cameraMotion = this.pivot ? 'moving' : this.cinema?.tracking && this.earth.animating && !this.motion.matches ? 'tracking' : 'idle'
     this.canvas.dataset.earthState = this.earth.ready ? 'ready' : 'fallback'
     this.canvas.dataset.earthRefinement = this.earth.refinement
     this.canvas.dataset.earthDetailTiles = String(this.earth.detailTiles)
@@ -524,6 +572,7 @@ export class AtlasRenderer {
   private move = (event: PointerEvent) => {
     if (event.buttons || this.activePointers.size) this.lastDrag = event.timeStamp
     if (this.pointer && Math.hypot(event.clientX - this.pointer.x, event.clientY - this.pointer.y) > 5) this.pointer = null
+    if (this.cinema && !this.pointer && this.activePointers.size) this.cancelPivot()
   }
 
   private releasePointer = (event: PointerEvent) => {
@@ -534,7 +583,7 @@ export class AtlasRenderer {
   private up = (event: PointerEvent) => {
     const shouldPick = this.pointer?.id === event.pointerId && this.activePointers.size === 1
     this.releasePointer(event)
-    if (!shouldPick || this.skyTarget) return
+    if (!shouldPick || this.skyTarget || this.cinema) return
     const bounds = this.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new Vector2((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1), this.camera)
     const surfaces = this.ray.intersectObjects(this.renderedMeshes, false)

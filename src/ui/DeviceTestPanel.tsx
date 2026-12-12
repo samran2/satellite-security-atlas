@@ -69,6 +69,8 @@ interface DeviceReport {
 const messages = {
   idle: 'Valmistele mittaus ennen kameravetoa.',
   unavailable: 'Odota, että ulkopinta näkyy ja kamera on pysähtynyt. Valmistele mittaus sitten uudelleen.',
+  'earth-loading': 'Maan yksityiskohtia ladataan. Odota hetki ja valmistele mittaus uudelleen.',
+  'earth-degraded': 'Osa Maan kuvista jäi latautumatta. Lataa sivu uudelleen ja valmistele mittaus.',
   armed: 'Valmis. Aloita veto satelliitin päältä.',
   running: 'Mittaus käynnissä. Jatka vetoa, kunnes mittaus valmistuu.',
   interrupted: 'Mittaus keskeytyi. Valmistele uusi mittaus ja jatka vetoa 10 sekuntia.',
@@ -79,6 +81,13 @@ const messages = {
 type TestRun = { status: Exclude<keyof typeof messages, 'completed'> } | { status: 'completed'; report: DeviceReport }
 const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 
+function startIssue(stage: HTMLElement, canvas: HTMLCanvasElement) {
+  if (stage.dataset.renderState !== 'ready' || canvas.dataset.cameraMotion !== 'idle') return 'unavailable'
+  if (canvas.dataset.earthRefinement === 'degraded') return 'earth-degraded'
+  if (canvas.dataset.earthState !== 'ready' || canvas.dataset.earthRefinement !== 'ready') return 'earth-loading'
+  return null
+}
+
 export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObject<HTMLElement | null>; resetCamera: () => void }) {
   const [run, setRun] = useState<TestRun>({ status: 'idle' })
   const stop = useRef<(() => void) | null>(null)
@@ -88,15 +97,27 @@ export default function DeviceTestPanel({ stage, resetCamera }: { stage: RefObje
   function prepare() {
     const surface = stage.current
     const canvas = surface?.querySelector('canvas')
-    if (!surface || !canvas || surface.dataset.renderState !== 'ready' || canvas.dataset.cameraMotion !== 'idle') {
+    if (!surface || !canvas) {
       setRun({ status: 'unavailable' })
       return
     }
 
     stop.current?.()
+    const issue = startIssue(surface, canvas)
+    if (issue) {
+      setRun({ status: issue })
+      return
+    }
     setRun({ status: 'armed' })
     let evidence: Omit<DeviceReport, 'measurement'> | undefined
     stop.current = armDeviceMeasurement(canvas, () => {
+      const issue = startIssue(surface, canvas)
+      if (issue) {
+        stop.current?.()
+        stop.current = null
+        setRun({ status: issue })
+        return
+      }
       evidence = {
         version: 1,
         measuredAt: new Date().toISOString(),

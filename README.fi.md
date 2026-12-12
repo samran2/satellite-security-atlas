@@ -1,6 +1,6 @@
 # Kiertorata
 
-[Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/)
+[Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/) · [Seuraa Echo-01:tä elokuvanäkymässä](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=fi)
 
 Kiertorata on kaksikielinen 3D-atlas kuvitteellisen tutkakaukokartoitusmission turvallisuuden arviointiin. Satelliitin ulkopinnan viitteenä on ICEYE Gen4:n valmistajakuva. Atlaksessa voi tarkastella mallin osia ja maa-asemia, tutkia uhkatilanteita matriisissa sekä harjoitella päätöksiä. Demossa on 33 suojausta, 14 uhkatilannetta ja harjoitukset H1–H4.
 
@@ -33,9 +33,15 @@ npm run build
 npm run preview
 ```
 
+## Elokuvanäkymä
+
+Valitse **Elokuvanäkymä** taivaankappalevalikon vierestä. Ohjaimet häviävät kolmen sekunnin kuluttua ja ilmestyvät uudelleen hiirtä liikuttamalla tai näyttöä napauttamalla. Vedä kuvaa, kun haluat itse ohjata kameraa. **Seuraa satelliittia** palauttaa seurannan. **Pysäytä liike** pysäyttää sekä lennon että kameran. Palaa atlakseen Esc-näppäimellä tai sulkemispainikkeella.
+
+Lämpöeristeen poimut heijastavat valoa katselusuunnan mukaan. Maasta heijastuva valo himmenee, kun aurinkoinen maanpinta katoaa satelliitin horisontin taakse. Pilvien yksityiskohdat NASAn kuvan erotuskyvyn alapuolella on simuloitu. Satelliitin asento on havainnollinen ja pintamateriaalien ominaisuudet perustuvat kuva-arvioihin.
+
 ## Viiden minuutin demo
 
-**Aloita ohjattu demo** vie komentolinkistä vastaanottimen leikkaukseen ja H2:n päätöspisteeseen. Näytön hyväksymisehto löytyy SAT-04-kortista.
+**Aloita ohjattu demo** vie komentolinkistä vastaanottimen leikkaukseen ja H2:n päätöspisteeseen. Valitse hyväksytyn päätöksen jälkeen **Tarkista tulokset ja kirjoita raportti**. Voit tarkistaa SAT-04:n hyväksymisehdon ja palata samaan luonnokseen painikkeella **Palaa H2-harjoitukseen**. Tallenna muistio ennen kierroksen päättämistä tai sivun päivittämistä.
 
 1. Valitse antennin 3D-nimilappu **Komentolinkki** ja avaa **Komentovastaanotin** leikkauskuvassa. Kierrä kohdetta vetämällä tai nuolinäppäimillä 3D-näkymän ollessa fokuksessa.
 2. Avaa **Aiemman komennon toistuminen**, valitse **SAT-04** ja lue tuoreustarkistuksen hyväksymisehto. Avaa suojausmatriisi ja palaa **Näytä 3D:ssä** -toiminnolla tai selaimen Takaisin-painikkeella.
@@ -43,7 +49,7 @@ npm run preview
 4. Avaa **Arvioinnit**, valitse SAT-04 ja kirjaa kuvitteellinen puute. Lisää korjausjonoon havainto, omistaja ja korjaustoimi. Selaimen päivitys säilyttää tiedot.
 5. Kirjaa korjaustoimelle uusintatesti. **Avaa arviointi uusintatestistä** täyttää arviointilomakkeen näyttötiedot. Tallenna arvio ja vahvista todentaminen erillisessä toiminnossa, jos hyväksymisehto täyttyy. Tarkista SAT-04:n tila ja kattavuus matriisista.
 
-[Laitemittauksessa](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=fi) voit mitata kymmenen sekunnin kameravedon selaimessa ja tallentaa tuloksen JSON-tiedostona.
+Avaa [tietokoneen mittaus](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=fi) tai [puhelimen kevyt mittaus](https://samran2.github.io/satellite-security-atlas/?device-test=1&quality=light&lang=fi). Odota kartan tarkentumista, valmistele mittaus ja vedä satelliittia kymmenen sekuntia. Voit tallentaa tuloksen JSON-tiedostona.
 
 ## Testit
 

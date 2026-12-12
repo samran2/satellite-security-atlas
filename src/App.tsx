@@ -85,9 +85,13 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
   const deviceTest = isDeviceTestRoute(route) && new URLSearchParams(location.search).get('device-test') === '1'
   const replay = !deviceTest && isDeviceTestRoute(route) && new URLSearchParams(location.search).get('event') === 'starlink'
   const mission = missions.find(item => item.id === route.missionId) ?? demoMission
-  const exercise = route.section === 'exercises' ? mission.exercises.find(item => item.id === route.exerciseId) : undefined
-  const player = useExercise(mission, exercise)
   const step = guidedStep(route)
+  // The guided SAT-04 visit temporarily replaces the H2 panel, including on browser Back/Forward.
+  const reviewingCriteria = step === 'control'
+  const exerciseId = reviewingCriteria ? 'H2' : route.exerciseId
+  const inExercise = route.section === 'exercises' || reviewingCriteria
+  const exercise = inExercise ? mission.exercises.find(item => item.id === exerciseId) : undefined
+  const player = useExercise(mission, exercise, reviewingCriteria)
   const decisionReached = !!player.timeline && player.state.index >= player.timeline.gate
 
   useEffect(() => {
@@ -252,7 +256,9 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
   const closePanel = () => navigate({ section: 'atlas', guided: undefined })
   const detail = (id: string) => <AssessmentDetails workspace={workspace} missionId={mission.id} controlId={id} />
   const coverage = <Coverage workspace={workspace} mission={mission} />
-  const guide = step && <GuidedDemo step={step} decisionReached={decisionReached} advance={advanceGuide} exit={exitGuide} />
+  const guide = step && <GuidedDemo step={step} decisionReached={decisionReached} advance={advanceGuide} exit={exitGuide}
+    criteria={reviewingCriteria ? mission.controls.find(item => item.id === route.controlId) : undefined}
+    resume={reviewingCriteria && decisionReached ? () => chooseExercise('H2') : undefined} />
   const startGuide = supportsGuidedDemo(mission) && route.section === 'atlas' && route.view === 'exterior' && !route.assetId
     ? () => navigate({ ...defaultRoute(demoMission.id), guided: true, assetId: 'antenna', scenarioId: undefined, controlId: undefined, exerciseId: undefined })
     : undefined
@@ -272,9 +278,9 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
         onLayer={layer => navigate({ layer, section: route.section === 'exercises' ? 'exercises' : 'atlas', card: true, scenarioId: undefined, controlId: undefined })} onExplosion={explosion => navigate({ explosion }, true)}
         onReturn={() => { navigate({ view: 'exterior', assetId: undefined, scenarioId: undefined, controlId: undefined }); setRestore(last => ({ id: last.id + 1 })) }}
         onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={deviceTest || replay ? undefined : startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
-        timeline={exercise ? <ExerciseTimeline player={player} /> : undefined} />
+        timeline={exercise && !reviewingCriteria ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
-      {route.section === 'exercises' && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
+      {inExercise && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
       {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={route.worklogRisk ? 'risk' : controlLogTab} chooseTab={chooseLogTab}
         controlId={route.controlId} scenarioId={route.scenarioId} chooseControl={actions.selectControl} chooseScenario={id => {
           const assetId = mission.scenarios.find(item => item.id === id)?.assetIds[0]

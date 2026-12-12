@@ -1,6 +1,6 @@
 # Orbit Atlas
 
-[Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Suomenkielinen README](README.fi.md)
+[Open the live demo](https://samran2.github.io/satellite-security-atlas/) · [Watch Echo-01 in Cinema view](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=en) · [Suomenkielinen README](README.fi.md)
 
 Orbit Atlas is a browser-based 3D security atlas for a fictional radar Earth observation mission. The exterior models the long SAR array, five solar panel sections, and slender boom shown in public images of ICEYE Gen4. Coverglass on the solar cells catches sunlight differently from the exposed strip between them. The radar face has a fine repeating pattern visible in close-up. The avionics, interior and exercises are illustrative. [ICEYE Gen4 reference](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
@@ -12,6 +12,12 @@ The spacecraft is **Echo-01**. Future spacecraft in this series use Echo-02, Ech
 
 Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=en&quality=ultra&kortti=0) for cloud bands, coasts and terrain from the original 8,192 × 4,096 NASA image. A small globe from the same NASA image appears first. The 4K map and visible detail stream into that view as you orbit. Automatic quality loads visible 8K regions in wide views on supported devices. Selecting **Ultra HQ** also enables them in smaller views. The model calculates atmospheric color from the Sun's direction and the path of light through the air. Sunlight glints over clear ocean when the viewing angle aligns with reflecting waves. Night lights follow a 2016 satellite composite. Both maps show archived observations. [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) · [Sunrise photographed from the ISS](https://science.nasa.gov/earth/earth-observatory/sunrise-from-the-station-152259/)
 
+### Cinema view
+
+Choose **Cinema view** next to **Solar system** to follow the spacecraft without labels. The controls fade after three seconds. Move the pointer or tap the screen to bring them back. Drag to take over the camera, then choose **Track satellite** to resume tracking. **Pause motion** stops the flight and camera together. Press **Esc** or use **Exit cinema view** to return to the atlas. The full-screen button appears in browsers that support it.
+
+The spacecraft's thermal blanket has raised folds and a reflective outer film. Earthshine fades as the sunlit part of the surface slips below the spacecraft's horizon. The camera moves independently of the orbit. Small cloud-top details inside the historical image are simulated and respond to the Sun's direction. The scene uses an illustrative attitude and materials estimated from public images.
+
 ## Orbital risks
 
 - [Investigate a suspected disruption](https://samran2.github.io/satellite-security-atlas/?tilanne=space-interference&lang=en). Inspect the antenna and compare the mission log with independent observations. A second satellite is one possible source. The example records what the observations establish and what remains uncertain.
@@ -19,7 +25,7 @@ Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=e
 
 ## Try the demo
 
-Choose **Start guided demo** to follow the command link into the receiver cutaway and the H2 decision. The guide links to the SAT-04 acceptance criteria. **Exit guided demo** returns you to the exterior view.
+Choose **Start guided demo** to follow the command link into the receiver cutaway and the H2 decision. After an accepted decision, choose **Review results and write report**. You can check SAT-04 and select **Return to H2 exercise** without losing your draft during that visit. **Save exercise report** opens the saved run for download. Save before ending the tour or reloading.
 
 1. Select the **Command link** marker and open the **Command receiver** cutaway.
 2. Select **Earlier command repeats**, open **SAT-04**, and check the acceptance criteria. Switch to the control matrix and return to the same part.
@@ -27,7 +33,7 @@ Choose **Start guided demo** to follow the command link into the receiver cutawa
 4. Open **Assessments**, record a control gap, create a corrective action, and add a retest. Use the separate verification step to update the matrix after an acceptable result.
 5. Open **Data** to preview an XLSX import or export a local JSON backup. The language selector switches between English and Finnish.
 
-To measure the demo on a particular device, open the [device test](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=en). Prepare a run, drag the satellite for ten seconds, and download the measurement as a local JSON file.
+Open the [desktop test](https://samran2.github.io/satellite-security-atlas/?device-test=1&lang=en) or [phone test](https://samran2.github.io/satellite-security-atlas/?device-test=1&quality=light&lang=en). Wait for the map to finish loading, prepare a run, drag the satellite for ten seconds and download the measurement as a local JSON file.
 
 ## Run locally
 

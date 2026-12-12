@@ -20,17 +20,19 @@ const steps = {
     action: 'Siirry päätöspisteeseen',
   },
   control: {
-    title: 'Tarkista, mikä näyttö riittää',
+    title: 'Hyväksymisehto',
     body: 'Tutki SAT-04:n hyväksymisehtoa. Vertaa tuoreen testikomennon ja aiemman komennon odotettuja tuloksia.',
     action: 'Lopeta ohjattu demo',
   },
 } as const
 
-export function GuidedDemo({ step, decisionReached, advance, exit }: {
+export function GuidedDemo({ step, decisionReached, advance, exit, resume, criteria }: {
   step: GuidedStep
   decisionReached: boolean
   advance: () => void
   exit: () => void
+  resume?: () => void
+  criteria?: { id: string; acceptance: string }
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [step])
@@ -38,10 +40,12 @@ export function GuidedDemo({ step, decisionReached, advance, exit }: {
   const action = step === 'exercise' && decisionReached ? 'Näytä SAT-04:n hyväksymisehto' : item.action
 
   return <section className="guided-demo" aria-label={t('Ohjattu demo')}>
+    {criteria && <span className="mono control-id">{criteria.id}</span>}
     <h2 tabIndex={-1} ref={heading}>{t(item.title)}</h2>
-    <p>{t(item.body)}</p>
+    <p>{t(criteria?.acceptance ?? item.body)}</p>
     <div className="button-row">
-      <button className="button primary" type="button" onClick={advance}>{t(action)}<ArrowRight size={15} aria-hidden="true" /></button>
+      {resume && <button className="button primary" type="button" onClick={resume}>{t('Palaa H2-harjoitukseen')}</button>}
+      <button className={resume ? 'button' : 'button primary'} type="button" onClick={advance}>{t(action)}<ArrowRight size={15} aria-hidden="true" /></button>
       {step !== 'control' && <button className="button" type="button" onClick={exit}>{t('Poistu ohjatusta demosta')}</button>}
     </div>
   </section>

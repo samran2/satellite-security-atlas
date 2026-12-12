@@ -33,12 +33,17 @@ function observationText(event: ExerciseEvent) {
   ]
 }
 
+export function reportObservations(run: ExerciseRun) {
+  if (run.observationIds === undefined) return run.events.filter(event => event.phase === 'Tuloksen tarkistus')
+  const selectedIds = new Set(run.observationIds)
+  return run.events.filter(event => selectedIds.has(event.id))
+}
+
 export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
   const exercise = mission.exercises.find(item => item.id === run.exerciseId)
   const controlIds = run.controlIds ?? exercise?.controls ?? []
-  const selectedIds = new Set(run.observationIds)
-  const observations = run.events.filter(event => selectedIds.has(event.id))
-  const legacyOutcomes = run.observationIds === undefined ? run.events.filter(event => event.phase === 'Tuloksen tarkistus') : []
+  const observations = reportObservations(run)
+  const legacy = run.observationIds === undefined
   const observationNote = run.observationIds === undefined
     ? 'Tallennetussa muistiossa ei ole havaintovalintaa.'
     : 'Havaintoja ei valittu.'
@@ -62,8 +67,9 @@ export function exerciseReportMarkdown(run: ExerciseRun, mission: Mission) {
     '',
     `## ${t('Raporttiin valitut havainnot')}`,
     '',
-    ...(observations.length ? observations.flatMap(observationText) : [t(observationNote), '']),
-    ...(legacyOutcomes.length ? [`## ${t('Tuloksen tarkistus')}`, '', ...legacyOutcomes.flatMap(observationText)] : []),
+    ...(legacy || !observations.length ? [t(observationNote), ''] : []),
+    ...(legacy && observations.length ? [`## ${t('Tuloksen tarkistus')}`, ''] : []),
+    ...observations.flatMap(observationText),
     `## ${t('Avoimet kysymykset ja jatkotoimet')}`,
     '',
     run.followUp?.trim() ? paragraphs(run.followUp) : t('Avoimia kysymyksiä tai jatkotoimia ei kirjattu.'),

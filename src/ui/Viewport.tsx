@@ -2,7 +2,7 @@ import { language, t } from '../i18n.ts'
 import { ORBIT_ALTITUDE_KM, ORBIT_SPEED_KM_PER_S } from '../scene/circularOrbit.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import { Box, ChevronDown, CircleHelp, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
+import { Box, ChevronDown, CircleHelp, Clapperboard, Compass, Crosshair, Focus, Globe2, Layers3, Link2, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
 import type { Mission } from '../domain/mission.ts'
 import type { CameraPose, Layer, Quality, Route, View } from '../domain/navigation.ts'
 import type { AtlasRenderer } from '../scene/renderer.ts'
@@ -24,6 +24,7 @@ const viewOptions = [
 ] as const
 
 const motionKey = 'kiertorata-taustaliike'
+const cinemaRequested = () => new URLSearchParams(location.search).get('view') === 'cinema'
 
 function qualityFromUrl(): Quality {
   const value = new URLSearchParams(location.search).get('quality')
@@ -68,6 +69,38 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
     return () => window.removeEventListener('popstate', restoreQuality)
   }, [])
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [cinema, setCinema] = useState(cinemaRequested)
+  const cinemaButton = useRef<HTMLButtonElement>(null)
+  const immersive = Boolean(cinema && openSky && status === 'ready')
+  function changeCinema(enabled: boolean) {
+    const url = new URL(location.href)
+    if (enabled) url.searchParams.set('view', 'cinema')
+    else url.searchParams.delete('view')
+    history.replaceState(history.state, '', url)
+    setCinema(enabled)
+  }
+  useEffect(() => {
+    const restore = () => setCinema(cinemaRequested())
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
+  useEffect(() => {
+    if (!immersive) return
+    const renderer = engine.current
+    renderer?.setCinema(true)
+    canvas.current?.focus({ preventScroll: true })
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.fullscreenElement) return
+      event.stopImmediatePropagation()
+      changeCinema(false)
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      window.removeEventListener('keydown', escape, true)
+      if (engine.current === renderer) renderer?.setCinema(false)
+      cinemaButton.current?.focus({ preventScroll: true })
+    }
+  }, [immersive, engine])
   const [generation, setGeneration] = useState(0)
   const [backgroundMotion, setBackgroundMotion] = useState<boolean | null>(() => {
     try {
@@ -144,7 +177,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
   }
 
   return (
-    <section ref={stageRef} className="stage" aria-label={t("Mission 3D-näkymä")} data-render-state={status} data-quality={quality}>
+    <section ref={stageRef} className={immersive ? 'stage cinema' : 'stage'} aria-label={t("Mission 3D-näkymä")} data-render-state={status} data-quality={quality}>
       <div className="sky" aria-hidden="true" data-playing={backgroundPlaying} />
       <div className="scene-host" ref={host}>
         <canvas key={generation} ref={canvas} tabIndex={status === 'ready' ? 0 : -1} aria-label={t("Kierrettävä 3D-satelliitti")}
@@ -183,7 +216,14 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
         </div>
       </div>
 
-      {openSky && status === 'ready' && <OrbitalSkyMenu engine={engine} />}
+      {openSky && status === 'ready' && <div className="view-tools">
+        <button type="button" ref={cinemaButton} className="button cinema-trigger" title={t('Elokuvanäkymä')} aria-label={t('Elokuvanäkymä')} onClick={() => changeCinema(true)}>
+          <Clapperboard size={17} aria-hidden="true" /><span>{t('Elokuvanäkymä')}</span>
+        </button>
+        {!immersive && <OrbitalSkyMenu engine={engine} />}
+      </div>}
+      {immersive && <CinemaControls stage={stageRef} playing={backgroundPlaying} toggle={toggleBackground}
+        track={() => engine.current?.resumeTracking()} exit={() => changeCinema(false)} />}
       <div className="stage-left" hidden={replay} aria-label={t("Tietokerrokset ja kameran työkalut")}>
         <div role="group" aria-label={t("Tietokerrokset")} className="vertical-tools">
           {layerOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className="tool-icon" title={t(label)} aria-label={t(label)} aria-pressed={route.layer === id} onClick={() => onLayer(id)}><Icon size={18} /></button>)}
@@ -228,4 +268,46 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       {restoreSlider && <span className="sr-only" role="status">{t("Kameran ja suodatinten tila palautettu.")}</span>}
     </section>
   )
+}
+
+function CinemaControls({ stage, playing, toggle, track, exit }: {
+  stage: RefObject<HTMLElement | null>; playing: boolean; toggle: () => void; track: () => void; exit: () => void
+}) {
+  const [full, setFull] = useState(false)
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    const surface = stage.current
+    if (!surface) return
+    let timer: number
+    const wake = () => {
+      window.clearTimeout(timer)
+      setIdle(false)
+      timer = window.setTimeout(() => setIdle(true), 3000)
+    }
+    const sync = () => setFull(document.fullscreenElement === surface)
+    const events = ['pointermove', 'pointerdown', 'keydown', 'focusin'] as const
+    events.forEach(event => surface.addEventListener(event, wake))
+    document.addEventListener('fullscreenchange', sync)
+    wake()
+    return () => {
+      events.forEach(event => surface.removeEventListener(event, wake))
+      document.removeEventListener('fullscreenchange', sync)
+      window.clearTimeout(timer)
+      if (document.fullscreenElement === surface) void document.exitFullscreen().catch(() => {})
+    }
+  }, [stage])
+  const motion = t(playing ? 'Pysäytä liike' : 'Jatka liikettä')
+  const expand = t(full ? 'Poistu koko näytöstä' : 'Koko näyttö')
+  const screen = async () => {
+    try {
+      if (full) await document.exitFullscreen()
+      else await stage.current?.requestFullscreen()
+    } catch { /* Cinema still fills the viewport when the browser denies full screen. */ }
+  }
+  return <div className="cinema-controls" data-idle={idle} role="group" aria-label={t('Elokuvanäkymä')}>
+    <button type="button" title={motion} aria-label={motion} onClick={toggle}>{playing ? <Pause /> : <Play />}</button>
+    <button type="button" title={t('Seuraa satelliittia')} aria-label={t('Seuraa satelliittia')} onClick={track}><Crosshair /></button>
+    {document.fullscreenEnabled && <button type="button" title={expand} aria-label={expand} onClick={screen}>{full ? <Minimize /> : <Maximize />}</button>}
+    <button type="button" title={t('Sulje elokuvanäkymä')} aria-label={t('Sulje elokuvanäkymä')} onClick={exit}><X /></button>
+  </div>
 }

@@ -4,23 +4,19 @@ import {
 } from 'three'
 import type { Scene } from 'three'
 import { EARTH_RADIUS_KM, ORBIT_RADIUS_KM } from './circularOrbit.ts'
+import { earthshineDaylight } from './earthshine.ts'
 
 const referenceEarth = new Vector3(-0.15, -0.94, -0.30).normalize()
 const referenceSunPosition = new Vector3(-6.5, 4.9, 5.3)
 const sunDistance = referenceSunPosition.length()
 const referenceSun = referenceSunPosition.clone().normalize()
 const sunIntensity = 4.2
-const shadowStepCosine = Math.cos(MathUtils.degToRad(0.6))
+const shadowStepCosine = Math.cos(MathUtils.degToRad(0.055))
 const shadowIntervalMs = 100
 
-function earthPhase(cosine: number) {
-  const clamped = MathUtils.clamp(cosine, -1, 1)
-  const angle = Math.acos(clamped)
-  // Lambertian phase with a small floor for the atmosphere and night side.
-  return 0.15 + 0.85 * (Math.sin(angle) + (Math.PI - angle) * clamped) / Math.PI
-}
-
-const referencePhase = earthPhase(-referenceEarth.dot(referenceSun))
+// Scale the normalized reflected radiance for the exhibit's dawn exposure.
+const earthshineGain = 2.85
+const nightFill = 0.035
 const referenceSunward = referenceSun.clone().addScaledVector(referenceEarth, -referenceSun.dot(referenceEarth)).normalize()
 const referenceBasis = new Matrix4().makeBasis(
   referenceSunward, referenceEarth, new Vector3().crossVectors(referenceSunward, referenceEarth),
@@ -125,7 +121,7 @@ export function lightSatellite(scene: Scene) {
       sun.intensity = sunIntensity * visibleSun
 
       const alignment = currentEarth.dot(currentSun)
-      relativeEarthPhase = earthPhase(-alignment) / referencePhase
+      relativeEarthPhase = nightFill + earthshineGain * earthshineDaylight(-alignment)
       sunward.copy(currentSun).addScaledVector(currentEarth, -alignment)
       // Rotate the already-prefiltered Earth map to the live planet and its sunward azimuth.
       if (sunward.lengthSq() > 1e-8) {

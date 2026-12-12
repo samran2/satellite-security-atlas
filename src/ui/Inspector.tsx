@@ -29,8 +29,9 @@ export function ReferenceLink({ reference, label }: { reference: ExternalReferen
   return <a className="reference-link" href={uri} target="_blank" rel="noopener noreferrer">{label ?? reference.id}<ArrowUpRight size={13} aria-hidden="true" /></a>
 }
 
-export function ControlContent({ mission, control, status, actions, inMatrix, details }: {
+export function ControlContent({ mission, control, status, actions, inMatrix, details, acceptanceInGuide }: {
   mission: Mission; control: Control; status: Status; actions: AtlasActions; inMatrix?: boolean; details?: React.ReactNode;
+  acceptanceInGuide?: boolean
 }) {
   const refs = referenceKeys(control.referenceRaw)
   const linked = controlAssets(mission, control.id)
@@ -40,7 +41,10 @@ export function ControlContent({ mission, control, status, actions, inMatrix, de
     <p className="card-subtitle">{t(control.segment)} <span>·</span> {t(control.function)}</p>
     <section className="content-block"><h3>{t("Suojauksen tarkoitus")}</h3><p>{t(control.design)}</p></section>
     <section className="content-block"><h3>{t("Seurattavat havainnot")}</h3><p>{t(control.observations)}</p></section>
-    <section className="content-block evidence-block"><h3><ClipboardList size={16} />{t("Hyväksymisehto")}</h3><p>{t(control.acceptance)}</p>{details ?? <p className="muted">{t("Vahvistettua näyttöä ei ole kirjattu.")}</p>}</section>
+    <section className="content-block evidence-block">
+      {!acceptanceInGuide && <><h3><ClipboardList size={16} />{t("Hyväksymisehto")}</h3><p>{t(control.acceptance)}</p></>}
+      {details ?? <p className="muted">{t("Vahvistettua näyttöä ei ole kirjattu.")}</p>}
+    </section>
     <section className="content-block"><h3>{t("Lähdeviitteet")}</h3><div className="tag-list">{refs.map(id => {
       const source = mission.references.find(item => item.id === id)
       const originalId = control.referenceRaw.includes(`${id}¹`) ? `${id}¹` : id
@@ -156,7 +160,7 @@ export function Inspector({ mission, route, actions, close, statusFor, detail, c
     </div>
     <div className="panel-scroll" key={control?.id ?? scenario?.id ?? asset?.id ?? 'home'}>
       {guide}
-      {control ? <ControlContent mission={mission} control={control} status={statusFor(control.id)} actions={actions} details={detail?.(control.id)} />
+      {control ? <ControlContent mission={mission} control={control} status={statusFor(control.id)} actions={actions} details={detail?.(control.id)} acceptanceInGuide={Boolean(guide)} />
         : scenario ? <ThreatContent mission={mission} scenario={scenario} actions={actions} assetId={asset?.id} />
         : asset ? <AssetContent mission={mission} asset={asset} route={route} actions={actions} statusFor={statusFor} />
         : route.layer !== 'structure' ? <LayerOverview mission={mission} route={route} actions={actions} statusFor={statusFor} />

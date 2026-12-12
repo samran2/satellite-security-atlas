@@ -14,15 +14,19 @@ function thermalBlanket(group: Group, material: SatelliteMaterials['foil'], size
   const uv = geometry.getAttribute('uv')
   const phase = center[0] * 5 + center[1] * 7 + center[2] * 9
 
-  // The held edges stay flat while shallow folds in the sheet catch grazing light.
+  // Concentrate the existing grid at the turned-over edges. The blanket pulls
+  // flat at the perimeter and forms shallow diagonal creases inside the hem.
   for (let i = 0; i < positions.count; i++) {
-    const u = uv.getX(i)
-    const v = uv.getY(i)
+    const u = (1 - Math.cos(Math.PI * uv.getX(i))) * 0.5
+    const v = (1 - Math.cos(Math.PI * uv.getY(i))) * 0.5
+    const edgeDistance = Math.min(u, v, 1 - u, 1 - v)
+    const hem = Math.sin(Math.PI * Math.min(edgeDistance / 0.075, 1)) ** 2
     const fade = Math.sin(Math.PI * u) * Math.sin(Math.PI * v)
     const primary = Math.sin(Math.PI * (2.4 * u + 0.85 * v) + 0.33 * Math.sin(7 * v) + phase)
     const secondary = Math.sin(Math.PI * (1.1 * u - 2.5 * v) - phase)
-    const folds = 0.003 + 0.013 * (1 - Math.abs(primary)) ** 2 + 0.006 * (1 - Math.abs(secondary)) ** 3
-    positions.setZ(i, 0.001 + fade * folds)
+    const folds = 0.003 + 0.024 * (1 - Math.abs(primary)) ** 2 + 0.012 * (1 - Math.abs(secondary)) ** 3
+    positions.setXYZ(i, (u - 0.5) * width, (v - 0.5) * height, 0.001 + 0.006 * hem + fade * folds)
+    uv.setXY(i, u, v)
   }
   geometry.computeVertexNormals()
   const mesh = new Mesh(geometry, material)

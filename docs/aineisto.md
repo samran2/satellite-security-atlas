@@ -42,6 +42,10 @@ Käyttöliittymän mukana jaettavien riippuvuuksien lisenssitekstit ovat [kolman
 
 Echo-01:n ulkomallin viitteinä ovat ICEYE Gen4:n maaliskuun 2025 esittelykuva ja syyskuun 2025 valmistajarenderöinti. Niissä näkyvät pitkä lohkottu SAR-tutka-antenni, viisiosainen aurinkopaneelirivistö, kompakti runko ja ohut masto. Esittelykuvasta tarkennettiin aurinkopaneelien aukot, saranat ja kennopinnan keskijako sekä SAR-antennin hienojakoinen pinta. Aurinkopaneeliston uloimman lohkon keskikaista kulkee kuvassa poikittain muihin verrattuna. Kennopintojen ja keskikaistan kiilto sekä tutkapinnan hienokuvio on sovitettu kuvien ulkonäköön. Piirtomittasuhteet perustuvat kuviin. Sisäosat, maston rooli komentolinkkinä, maasegmentti ja harjoitukset ovat kuvitteellisia. Sovellus piirtää oman 3D-geometriansa. [ICEYEn esittelykuva](https://www.iceye.com/hubfs/Press_Releases/ICEYE%20Gen4%20showroom%20947x570.jpg) · [ICEYEn Gen4-julkaisu ja renderöinti](https://www.iceye.com/newsroom/press-releases/iceye-launches-high-performance-gen4-satellite-for-commercial-operations)
 
+Elokuvanäkymässä kamera seuraa satelliittia pienen kaaren poikki. Kameran liike käyttää simulaation kelloa ja keskeytyy käyttäjän ottaessa kameran hallintaansa. Satelliitin asento on havainnollinen. Rungon kultaisen eristekalvon poimut ja heijastavuus sekä tutkapinnan kontrasti on arvioitu kuvista. Mallin valaistuksessa Maasta heijastuvan valon voimakkuus riippuu siitä, kuinka paljon satelliitista näkyvää maanpintaa Aurinko valaisee. Yöpuolelle jää heikko katseluvalo.
+
+Päiväkuvan vaaleiden pilvialueiden hienovarjostus perustuu kahteen eri mittakaavan laskennalliseen pintakuvioon. Ne pysyvät Maan koordinaateissa, ja varjostus seuraa Auringon suuntaa. Historiallinen mosaiikki määrää pilvialueiden sijainnin. Pienten pilvimuotojen korkeuksia ja säätilaa ei tunneta. Ilmakehän mallissa lähellä kameraa oleva ilma vaimentaa horisontin takaa saapuvaa valoa. Hajavalo ja kameran valotus ovat likiarvoja.
+
 ### Monikerroseristeen generointiprompti
 
 OpenAI ImageGenin sisäänrakennettu työkalu sai seuraavan promptin.

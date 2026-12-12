@@ -4,6 +4,7 @@ import {
 import type { PerspectiveCamera, Scene, Texture } from 'three'
 import { celestialDiscShader } from './celestialDiscShader.ts'
 import { createCelestialProjection } from './celestialProjection.ts'
+import { cloudRelief } from './cloudRelief.ts'
 import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from './circularOrbit.ts'
 import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
@@ -39,6 +40,7 @@ void main() {
 const fragmentShader = /* glsl */ `
 varying vec2 screen;
 uniform sampler2D earthMap;
+uniform sampler2D cloudShape;
 uniform sampler2D nightLights;
 uniform bool nightLightsReady;
 uniform sampler2D waterMask;
@@ -122,6 +124,7 @@ export function createOrbitalEarth(
     ...detail.uniforms,
     earthTileAnisotropy: { value: Math.min(4, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
+    cloudShape: { value: cloudRelief() },
     nightLights: { value: null as Texture | null },
     nightLightsReady: { value: false },
     waterMask: { value: null as Texture | null },
@@ -351,6 +354,7 @@ export function createOrbitalEarth(
       detail.dispose()
       mesh.removeFromParent()
       uniforms.earthMap.value?.dispose()
+      uniforms.cloudShape.value.dispose()
       uniforms.nightLights.value?.dispose()
       uniforms.waterMask.value?.dispose()
       material.dispose()
