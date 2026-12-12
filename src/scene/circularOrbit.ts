@@ -7,12 +7,15 @@ export const ORBIT_MEAN_MOTION_RAD_PER_S = Math.sqrt(EARTH_GRAVITATIONAL_PARAMET
 export const ORBIT_SPEED_KM_PER_S = ORBIT_RADIUS_KM * ORBIT_MEAN_MOTION_RAD_PER_S
 export const ORBIT_PERIOD_SECONDS = 2 * Math.PI / ORBIT_MEAN_MOTION_RAD_PER_S
 export const GROUND_OBSERVER_LATITUDE_DEG = 58
+export const GROUND_CROSSING_OFFSET_DEG = 3.65
+export const STORY_LONGITUDE_DEG = 24.7
+export const STORY_TRANSIT_SECONDS = 75
 
 const DEG_PER_RAD = 180 / Math.PI
 const SUN_ANGULAR_RADIUS_RAD = 0.2666 / DEG_PER_RAD
 
 /** Sightline from a fixed observer on a rotating spherical Earth, using an illustrative orbit. */
-export function observeCircularOrbit(secondsFromMeridian: number, latitude = GROUND_OBSERVER_LATITUDE_DEG, crossingOffset = 3.65) {
+export function observeCircularOrbit(secondsFromMeridian: number, latitude = GROUND_OBSERVER_LATITUDE_DEG, crossingOffset = GROUND_CROSSING_OFFSET_DEG) {
   const observerCos = Math.cos(latitude / DEG_PER_RAD)
   const observerSin = Math.sin(latitude / DEG_PER_RAD)
   const crossingCos = Math.cos((latitude + crossingOffset) / DEG_PER_RAD)

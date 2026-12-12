@@ -59,7 +59,18 @@ export function makeTimeline(exercise: Exercise, seed: number, assetIds: Readonl
       assetIds: step.assetIds.filter(id => assetIds.has(id)),
     }
   })
-  return { events, gate: events.findIndex(event => event.phase === 'Päätöspiste'), question: script.question, decisions: script.decisions, seed }
+  // Keep the chronology independent of the order in which options appear.
+  const decisions = [...script.decisions]
+  let random = seed >>> 0
+  for (const char of exercise.id) random = Math.imul(random ^ char.charCodeAt(0), 16777619) >>> 0
+  for (let i = decisions.length - 1; i > 0; i--) {
+    random = (Math.imul(random, 1664525) + 1013904223) >>> 0
+    const index = Math.floor(random / 2 ** 32 * (i + 1))
+    const option = decisions[i]
+    decisions[i] = decisions[index]
+    decisions[index] = option
+  }
+  return { events, gate: events.findIndex(event => event.phase === 'Päätöspiste'), question: script.question, decisions, seed }
 }
 
 export function seek(timeline: Timeline, state: ExerciseState, index: number): ExerciseState {

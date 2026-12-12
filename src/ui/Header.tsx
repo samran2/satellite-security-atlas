@@ -1,6 +1,6 @@
 import { t } from '../i18n.ts'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Command, Database, Grid3X3, ListChecks, Orbit, PlayCircle, Search, SatelliteDish, X } from 'lucide-react'
+import { BookOpen, ChevronDown, Command, Database, Grid3X3, ListChecks, Orbit, PlayCircle, Search, SatelliteDish, X } from 'lucide-react'
 import { normalizeSearch } from '../domain/mission.ts'
 import type { Mission } from '../domain/mission.ts'
 import type { Section } from '../domain/navigation.ts'
@@ -9,6 +9,7 @@ import type { AtlasActions } from './Inspector.tsx'
 const navigation = [
   { id: 'atlas', label: 'Atlas', icon: Orbit },
   { id: 'stations', label: 'Maa-asemat', icon: SatelliteDish },
+  { id: 'library', label: 'Kirjasto', icon: BookOpen },
   { id: 'matrix', label: 'Matriisi', icon: Grid3X3 },
   { id: 'exercises', label: 'Harjoitukset', icon: PlayCircle },
   { id: 'worklog', label: 'Arvioinnit', icon: ListChecks },

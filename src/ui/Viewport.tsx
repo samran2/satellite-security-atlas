@@ -55,9 +55,10 @@ interface Props {
   restore: { id: number; pose?: CameraPose }
   restoreSlider: boolean
   timeline?: ReactNode
+  storyClock?: { epoch: number; elapsed: number }
 }
 
-export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline }: Props) {
+export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky, onSelect, onView, onLayer, onExplosion, onReturn, onOpenCard, onStartGuide, engine, restore, restoreSlider, timeline, storyClock }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [quality, setQualityState] = useState<Quality>(qualityFromUrl)
@@ -117,16 +118,16 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
     return null
   })
   const [reduceMotion, setReduceMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const backgroundPlaying = backgroundMotion ?? !reduceMotion
+  const backgroundPlaying = !storyClock && (backgroundMotion ?? !reduceMotion)
   const backgroundAction = t(backgroundPlaying ? 'Pysäytä taustan liike' : 'Käynnistä taustan liike')
   const [help, setHelp] = useState(() => {
     try { return localStorage.getItem('kiertorata-opaste') !== 'nähty' } catch { return true }
   })
   const scenario = mission.scenarios.find(item => item.id === route.scenarioId)
   const related = scenario?.assetIds
-  const current = useRef({ route, onSelect, quality, restore, related, backgroundPlaying })
-  current.current = { route, onSelect, quality, restore, related, backgroundPlaying }
-  const sceneSignature = JSON.stringify([mission.id, mission.assets, mission.interfaces])
+  const current = useRef({ route, storyClock, onSelect, quality, restore, related, backgroundPlaying })
+  current.current = { route, storyClock, onSelect, quality, restore, related, backgroundPlaying }
+  const sceneSignature = JSON.stringify([storyClock?.epoch, mission.id, mission.assets, mission.interfaces])
   const sceneMission = useRef(mission)
   sceneMission.current = mission
   const selected = mission.assets.find(asset => asset.id === route.assetId)
@@ -150,7 +151,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       if (!active) return
       const snapshot = current.current
       const instance = new AtlasRenderer(target, surface, sceneMission.current, {
-        ...snapshot.route, quality: snapshot.quality, related: snapshot.related,
+        ...snapshot.route, storyClock: snapshot.storyClock, quality: snapshot.quality, related: snapshot.related,
       }, {
         select: id => current.current.onSelect(id),
         ready: () => setStatus('ready'),
@@ -158,7 +159,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       }, replay)
       engine.current = instance
       instance.setBackgroundPlaying(snapshot.backgroundPlaying)
-      if (snapshot.restore.pose) instance.setState({ ...snapshot.route, quality: snapshot.quality, related: snapshot.related }, { pose: snapshot.restore.pose })
+      if (!snapshot.storyClock && snapshot.restore.pose) instance.setState({ ...snapshot.route, quality: snapshot.quality, related: snapshot.related }, { pose: snapshot.restore.pose })
     }).catch(() => { if (active) setStatus('failed') })
     return () => { active = false; engine.current?.dispose(); engine.current = null }
   }, [sceneSignature, generation, engine, replay])
@@ -169,9 +170,9 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
     const snapshot = current.current
     const previous = last.current
     const focus = route.assetId !== previous.asset || route.view !== previous.view || restore.id !== previous.restore
-    engine.current?.setState({ ...snapshot.route, quality, related }, { focus, pose: restore.id === previous.restore ? undefined : restore.pose })
+    engine.current?.setState({ ...snapshot.route, quality, related, storyClock }, { focus, pose: storyClock || restore.id === previous.restore ? undefined : restore.pose })
     last.current = { asset: route.assetId, view: route.view, restore: restore.id }
-  }, [engine, route, quality, related, restore])
+  }, [engine, route, quality, related, restore, storyClock])
 
   const dismissHelp = () => {
     setHelp(false)
@@ -232,7 +233,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
       {immersive && <CinemaControls stage={stageRef} engine={engine} playing={backgroundPlaying} toggle={toggleBackground}
         portrait={portrait} switchView={() => changeCinema(portrait ? 'cinema' : 'earth')}
         track={() => engine.current?.resumeTracking()} exit={() => changeCinema(null)} />}
-      <div className="stage-left" hidden={replay} aria-label={t("Tietokerrokset ja kameran työkalut")}>
+      <div className="stage-left" hidden={replay || !!storyClock} aria-label={t("Tietokerrokset ja kameran työkalut")}>
         <div role="group" aria-label={t("Tietokerrokset")} className="vertical-tools">
           {layerOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className="tool-icon" title={t(label)} aria-label={t(label)} aria-pressed={route.layer === id} onClick={() => onLayer(id)}><Icon size={18} /></button>)}
         </div>
@@ -265,11 +266,11 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
         <span className="stage-key"><span className="mini-cross" aria-hidden="true">⊕</span> {t(selected?.short ?? 'Havainnollinen malli')}</span>
         <div className="footnote-actions">
           {!route.card && <button className="text-button" type="button" onClick={onOpenCard}>{t("Avaa kohteet")}</button>}
-          <button type="button" className="icon-button orbit-motion" title={backgroundAction} aria-label={backgroundAction} onClick={toggleBackground}>
+          {!storyClock && <button type="button" className="icon-button orbit-motion" title={backgroundAction} aria-label={backgroundAction} onClick={toggleBackground}>
             {backgroundPlaying ? <Pause size={16} /> : <Play size={16} />}
             <span aria-hidden="true">{t(backgroundPlaying ? 'Tauota tausta' : 'Jatka taustaa')}</span>
-          </button>
-          {!deviceTest && <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>}
+          </button>}
+          {!deviceTest && !storyClock && <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>}
           {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">Ultra HQ</option></select><ChevronDown size={12} /></label>}
         </div>
       </div>

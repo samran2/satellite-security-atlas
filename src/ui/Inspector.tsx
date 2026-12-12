@@ -1,10 +1,12 @@
+import { say, storyFor } from '../data/stories.ts'
+import frostValley from './frost-valley.jpg'
 import { t } from '../i18n.ts'
 import { isBuiltInOrbitalRisk } from '../data/mission.ts'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Box, ChevronDown, ClipboardList, Crosshair, Layers3, Link2, Orbit, Radio, ScanLine, Shield, TriangleAlert, X } from 'lucide-react'
 import { controlAssets, interfaceAssets, referenceKeys, safeReferenceUrl } from '../domain/mission.ts'
 import type { Asset, Control, ExternalReference, Mission, Status, ThreatScenario } from '../domain/mission.ts'
-import type { Route } from '../domain/navigation.ts'
+import type { Route, Shelf } from '../domain/navigation.ts'
 import { AssetIcon, Chevron, StatusPill } from './primitives.tsx'
 
 const OrbitalRiskBrief = lazy(() => import('./OrbitalRiskBrief.tsx'))
@@ -20,7 +22,10 @@ export interface AtlasActions {
   assess?: (id: string) => void
   risk?: (id: string) => void
   riskSummary?: (id: string) => React.ReactNode
-  exercise?: (id: string) => void
+  exercise?: (id?: string) => void
+  beginStory?: (id: string) => void
+  trace?: (assetId: string) => void
+  openLibrary?: (shelf: Shelf) => void
 }
 
 export function ReferenceLink({ reference, label }: { reference: ExternalReference; label?: string }) {
@@ -50,6 +55,11 @@ export function ControlContent({ mission, control, status, actions, inMatrix, de
       const originalId = control.referenceRaw.includes(`${id}¹`) ? `${id}¹` : id
       return source ? <ReferenceLink key={id} reference={source} label={originalId} /> : <span className="tag" key={id}>{originalId}{t("· Tarkistettava")}</span>
     })}</div>{control.referenceRaw.includes('IA-0006¹') && <p className="muted">{t("¹ Isännöityä hyötykuormaa koskeva viite. Paikallinen sovitus on luonnos.")}</p>}</section>
+    {inMatrix && mission.mappings.some(item => refs.includes(item.referenceId) && mission.scenarios.some(s => s.id === item.scenarioId && s.controlIds.includes(control.id))) &&
+      <details className="source-fold"><summary>{say('How the sources apply', 'Lähteiden soveltuvuus')}</summary>
+        {mission.scenarios.filter(s => s.controlIds.includes(control.id) && mission.mappings.some(item => item.scenarioId === s.id && refs.includes(item.referenceId))).map(s =>
+          <div key={s.id}><p>{t(s.title)}</p><SourceNotes mission={mission} scenarioId={s.id} references={refs} /></div>)}
+      </details>}
     <section className="content-block"><h3>{t("Kohteet")}</h3><div className="tag-list">{linked.map(asset => <button type="button" className="tag clickable" key={asset.id} onClick={() => inMatrix ? actions.showAtlas(asset.id, control.id) : actions.selectAsset(asset.id)}>{t(asset.short)}</button>)}</div></section>
     <div className="button-row">
       {inMatrix ? <button className="button primary" type="button" onClick={() => actions.showAtlas(undefined, control.id)}><Crosshair size={16} />{t("Näytä 3D:ssä")}</button>
@@ -59,7 +69,18 @@ export function ControlContent({ mission, control, status, actions, inMatrix, de
   </div>
 }
 
-function ThreatContent({ mission, scenario, actions, assetId }: { mission: Mission; scenario: ThreatScenario; actions: AtlasActions; assetId?: string }) {
+export function SourceNotes({ mission, scenarioId, references }: { mission: Mission; scenarioId: string; references?: string[] }) {
+  return <>{mission.mappings.filter(item => item.scenarioId === scenarioId && (!references || references.includes(item.referenceId))).map(mapping => {
+    const source = mission.references.find(item => item.id === mapping.referenceId)
+    return <div className="mapping-note" key={mapping.referenceId}>
+      <div>{source ? <ReferenceLink reference={source} label={[source.id, source.title].filter(Boolean).join(' ')} /> : <span>{mapping.referenceId}</span>} <span className="tag">{t(mapping.state)}</span></div>
+      <p>{t(mapping.rationale)}</p>
+      <small>{source?.version ?? say('Version unspecified', 'Versio ilmoittamatta')} · {say('Scope review', 'Soveltuvuusarvio')} {mapping.checked ?? '—'}</small>
+    </div>
+  })}</>
+}
+
+export function ThreatContent({ mission, scenario, actions, assetId }: { mission: Mission; scenario: ThreatScenario; actions: AtlasActions; assetId?: string }) {
   const mappings = mission.mappings.filter(item => item.scenarioId === scenario.id)
   const orbital = isBuiltInOrbitalRisk(mission, scenario)
   const spacecraftParts = orbital ? mission.assets.filter(asset => scenario.assetIds.includes(asset.id) && asset.kind === 'Satelliitin osa') : []
@@ -82,10 +103,7 @@ function ThreatContent({ mission, scenario, actions, assetId }: { mission: Missi
       return <button type="button" className="list-row" key={id} onClick={() => actions.selectControl(id)}><span className="row-icon"><Shield size={17} /></span><span className="row-main"><strong>{id}</strong><small>{t(control?.title ?? '')}</small></span><Chevron /></button>
     })}</div></section>
     {(!orbital || mappings.length > 0) && <section className="content-block"><h3>{t("Lähdesovitukset")}</h3>{!orbital && !mappings.some(item => item.state === 'Tarkistettu' && mission.references.some(ref => ref.id === item.referenceId && ref.kind === 'Tekniikka')) && <p className="muted">{t("Ei vielä sidottua tekniikkaa.")}</p>}
-      {mappings.map(mapping => {
-        const source = mission.references.find(item => item.id === mapping.referenceId)
-        return <div className="mapping-note" key={mapping.referenceId}><div>{source ? <ReferenceLink reference={source} label={`${source.id}${source.title ? ` ${source.title}` : ''}`} /> : <span>{mapping.referenceId}</span>} <span className="tag">{t(mapping.state)}</span></div><p>{t(mapping.rationale)}</p></div>
-      })}</section>}
+      <SourceNotes mission={mission} scenarioId={scenario.id} /></section>}
     {actions.risk && <button className="button" type="button" onClick={() => actions.risk?.(scenario.id)}>{t("Arvioi riski")}</button>}
   </div>
 }
@@ -111,6 +129,13 @@ function AssetContent({ mission, asset, route, actions, statusFor }: { mission: 
       })}</div> : <p className="muted">{t("Kohteelle ei ole kytketty rajapintoja.")}</p>}
     </section> : null}
     {route.layer === 'controls' && <section className="content-block"><h3><Shield size={15} />{t("Kohteen suojaukset")}</h3><div className="list-rows">{ids.map(id => <button type="button" className="list-row" key={id} onClick={() => actions.selectControl(id)}><span className="row-main"><strong>{id} · {t(mission.controls.find(control => control.id === id)?.title ?? '')}</strong><small><StatusPill status={statusFor(id)} /></small></span><Chevron /></button>)}</div></section>}
+    {scenarios.length > 0 && <details className="source-fold"><summary>{say('Evidence and sources', 'Näyttö ja lähteet')}</summary>
+      {scenarios.map(item => <details key={item.id}>
+        <summary>{t(item.title)}</summary><p>{t(item.observation)}</p>
+        <p>{t('Vaihtoehtoinen selitys')} · {t(item.alternative)}</p>
+        <SourceNotes mission={mission} scenarioId={item.id} />
+      </details>)}
+    </details>}
     {asset.id === 'receiver' && actions.exercise && <button type="button" className="button" onClick={() => actions.exercise?.('H2')}>{t("Avaa H2-harjoitus")}<ArrowRight size={15} /></button>}
   </div>
 }
@@ -150,6 +175,7 @@ export function Inspector({ mission, route, actions, close, statusFor, detail, c
   const scenario = mission.scenarios.find(item => item.id === route.scenarioId)
   const control = mission.controls.find(item => item.id === route.controlId)
   const title = control ? 'Suojaus' : scenario ? 'Uhkatilanne' : asset ? 'Kohteen tiedot' : 'Mission tiedot'
+  const flagship = storyFor(mission, mission.exercises.find(item => item.id === 'H2'))
   const shortcuts = mission.assets.filter(item => item.defaultPin)
   const orbitalRisks = mission.scenarios.filter(item => isBuiltInOrbitalRisk(mission, item))
   return <aside aria-label={t(title)} className={`side-panel inspector ${expanded ? 'mobile-expanded' : ''}`}>
@@ -165,14 +191,29 @@ export function Inspector({ mission, route, actions, close, statusFor, detail, c
         : asset ? <AssetContent mission={mission} asset={asset} route={route} actions={actions} statusFor={statusFor} />
         : route.layer !== 'structure' ? <LayerOverview mission={mission} route={route} actions={actions} statusFor={statusFor} />
         : <div className="card-content start-card">
-          <div className="mission-symbol" aria-hidden="true"><Box size={25} strokeWidth={1.4} /></div>
-          <p className="card-kicker">{t("Mission yleiskuva")}</p>
-          <h2>{t(mission.payload)}</h2>
-          <p>{t(mission.description)}</p>
+          {flagship && route.view === 'exterior' && actions.beginStory ? <section className="story-cover">
+            <div className="story-photo"><img src={frostValley} width="736" height="336" alt="" />
+              <span>GS-01 · Frost Valley</span>
+            </div>
+            <p className="card-kicker">{say('Mission story', 'Missiotarina')} · {flagship.title}</p>
+            <h2>{flagship.hook}</h2>
+            <p>{flagship.premise}</p>
+            <small className="story-duration">{say('90-second story · Go at your own pace', '90 sekunnin tarina · Etene omaan tahtiin')}</small>
+            <div className="story-launch">
+              <button type="button" className="button primary" onClick={() => actions.beginStory?.('H2')}>{say('Begin mission', 'Aloita missio')} <ArrowRight size={16} /></button>
+              <button type="button" className="text-button" onClick={() => actions.selectAsset('bus')}><Box size={15} />{say('Explore spacecraft', 'Tutki satelliittia')}</button>
+            </div>
+            <button type="button" className="story-index-link" onClick={() => actions.exercise?.()}>{say('All mission stories', 'Kaikki missiotarinat')} <Chevron /></button>
+          </section> : <>
+            <p className="card-kicker">{t("Mission yleiskuva")}</p>
+            <h2>{t(mission.payload)}</h2>
+          </>}
+          <p className="mission-description">{t(mission.description)}</p>
           <div className="quick-metrics">
             <button type="button" onClick={() => actions.showMatrix()}><Shield size={16} /><strong>{mission.controls.length}</strong><span>{t("Suojausta")}</span></button>
-            <div><TriangleAlert size={16} /><strong>{mission.scenarios.length}</strong><span>{t("Uhkatilannetta")}</span></div>
+            <button type="button" onClick={() => actions.openLibrary?.('risks')}><TriangleAlert size={16} /><strong>{mission.scenarios.length}</strong><span>{t("Uhkatilannetta")}</span></button>
           </div>
+          <button type="button" className="text-button method-link" onClick={() => actions.openLibrary?.('methodology')}>{say('Methodology and sources', 'Menetelmät ja lähteet')} <ArrowRight size={14} /></button>
           {orbitalRisks.length > 0 && <section className="content-block orbital-risk-shortcuts" aria-labelledby="orbital-risks-title">
             <h3 id="orbital-risks-title"><TriangleAlert size={15} />{t('Kiertoradan riskit')}</h3>
             <div className="list-rows">{orbitalRisks.map(item => <button key={item.id} className="list-row" type="button" onClick={() => actions.selectScenario(item.id)}>

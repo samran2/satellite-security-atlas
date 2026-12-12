@@ -5,8 +5,9 @@ import type { Mission } from '../domain/mission.ts'
 import type { StationId, StationPart } from '../domain/navigation.ts'
 import { stationIds, stationParts } from '../domain/navigation.ts'
 import { stationRisks, stations } from '../data/groundStations.ts'
-import { observeCircularOrbit } from '../scene/circularOrbit.ts'
+import { observeCircularOrbit, STORY_TRANSIT_SECONDS } from '../scene/circularOrbit.ts'
 import type { createGroundView } from '../scene/groundView.ts'
+import { SourceNotes } from './Inspector.tsx'
 import type { AtlasActions } from './Inspector.tsx'
 import './ground-stations.css'
 
@@ -22,13 +23,15 @@ interface Props {
   mission: Mission
   navigate: (next: { station?: StationId; part: StationPart }) => void
   actions: AtlasActions
+  storyTime?: number
 }
 
 export default function GroundStations(props: Props) {
   return <Station key={props.station} {...props} />
 }
 
-function Station({ station, part, mission, navigate, actions }: Props) {
+function Station({ station, part, mission, navigate, actions, storyTime }: Props) {
+  const story = storyTime !== undefined
   const site = stations[station]
   const risks = stationRisks(station)
   const risk = risks[part]
@@ -41,9 +44,9 @@ function Station({ station, part, mission, navigate, actions }: Props) {
   const [markers, setMarkers] = useState(true)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [generation, setGeneration] = useState(0)
-  const [playing, setPlaying] = useState(() => !matchMedia(motion).matches)
-  const [elapsed, setElapsed] = useState(site.start)
-  const clock = useRef({ seconds: site.start, last: 0, running: playing })
+  const [playing, setPlaying] = useState(() => !story && !matchMedia(motion).matches)
+  const [elapsed, setElapsed] = useState(story ? storyTime - STORY_TRANSIT_SECONDS : site.start)
+  const clock = useRef({ seconds: elapsed, last: 0, running: playing })
   const selectRef = useRef(select)
   selectRef.current = select
   const pointing = (seconds: number) => observeCircularOrbit(seconds, site.latitude, site.offset)
@@ -53,9 +56,17 @@ function Station({ station, part, mission, navigate, actions }: Props) {
   const partsList = useRef<HTMLDivElement>(null)
 
   function select(id: StationPart) {
+    if (story) { engine.current?.focus(id); return }
     if (part === id) engine.current?.focus(id)
     else navigate({ part: id })
   }
+
+  useEffect(() => {
+    if (storyTime === undefined) return
+    clock.current.seconds = storyTime - STORY_TRANSIT_SECONDS
+    setElapsed(clock.current.seconds)
+    engine.current?.wake()
+  }, [storyTime])
 
   useEffect(() => {
     const screen = canvas.current
@@ -145,25 +156,25 @@ function Station({ station, part, mission, navigate, actions }: Props) {
           <h1>{site.name}</h1>
           <small>{en ? 'Fictional ground station' : 'Kuvitteellinen maa-asema'}</small>
         </div>
-        <label className="site-switch">
+        {!story && <label className="site-switch">
           <RadioTower size={16} aria-hidden="true" />
           <select aria-label={en ? 'Select ground station' : 'Valitse maa-asema'} value={station}
             onChange={event => navigate({ station: event.currentTarget.value as StationId, part: 'tracking' })}>
             {stationIds.map(id => <option value={id} key={id}>{stations[id].code} · {stations[id].name}</option>)}
           </select>
           <ChevronDown size={16} aria-hidden="true" />
-        </label>
+        </label>}
       </div>
       {!ready && <div className="ground-message" role="status">{status === 'loading'
         ? <><SatelliteDish size={28} />{en ? 'Loading station…' : 'Ladataan asemaa…'}</>
         : <>{en ? '3D view unavailable. You can still review the station risks.' : '3D-näkymä ei ole käytettävissä. Voit silti tutkia aseman riskejä.'}
           <button type="button" className="button" onClick={() => { setStatus('loading'); setGeneration(value => value + 1) }}>{en ? 'Retry 3D' : 'Yritä uudelleen'}</button></>}</div>}
-      <div className="ground-markers" hidden={!ready || !markers}>
+      <div className="ground-markers" hidden={story || !ready || !markers}>
         {stationParts.map((id, index) => <button key={id} type="button" data-part={id} aria-pressed={id === part}
           ref={node => { if (node) labels.current.set(id, node); else labels.current.delete(id) }}
           title={risks[id].part[language]} aria-label={risks[id].part[language]} onClick={() => select(id)}>{index + 1}</button>)}
       </div>
-      {ready && <>
+      {ready && !story && <>
         <div className="ground-tools">
           <button type="button" title={en ? 'Show markers' : 'Näytä merkinnät'} aria-pressed={markers} onClick={() => setMarkers(!markers)}><Focus size={17} /></button>
           <button type="button" title={en ? 'Station overview' : 'Aseman yleiskuva'} onClick={() => engine.current?.focus(null)}><Crosshair size={17} /></button>
@@ -191,8 +202,11 @@ function Station({ station, part, mission, navigate, actions }: Props) {
             }} />
         </div>
       </>}
+      {story && ready && <div className="story-geometry" data-time={elapsed}>
+        {en ? 'Elevation' : 'Korkeuskulma'} {number.format(pass.elevationDeg)}° · {range.format(pass.rangeKm)} km
+      </div>}
     </section>
-    <aside className="station-brief" ref={panel} aria-labelledby="ground-risks">
+    {!story && <aside className="station-brief" ref={panel} aria-labelledby="ground-risks">
       <div className="station-brief-heading">
         <h2 id="ground-risks">{en ? 'Station risks' : 'Aseman riskit'}</h2><span>{site.code}</span>
       </div>
@@ -210,9 +224,16 @@ function Station({ station, part, mission, navigate, actions }: Props) {
         <p>{risk.check[language]}</p>
         {demo && control && <button className="station-control" type="button" onClick={() => actions.showAtlas(undefined, risk.control)}>
           <span>{control.id}</span>{t(control.title)}<ArrowUpRight size={16} /></button>}
+        {demo && control && scenario && <details className="source-fold" key={risk.scenario + part}>
+          <summary>{en ? 'Evidence and sources' : 'Näyttö ja lähteet'}</summary>
+          <h4>{t('Hyväksymisehto')} · {control.id}</h4>
+          <p>{t(control.acceptance)}</p>
+          <p>{t('Vaihtoehtoinen selitys')} · {t(scenario.alternative)}</p>
+          <SourceNotes mission={mission} scenarioId={scenario.id} />
+        </details>}
         {demo && scenario && actions.risk && <button className="button primary" type="button" onClick={() => actions.risk?.(risk.scenario)}>
           {en ? 'Assess related risk' : 'Arvioi liittyvä riski'}<ArrowUpRight size={16} /></button>}
       </article>
-    </aside>
+    </aside>}
   </>
 }

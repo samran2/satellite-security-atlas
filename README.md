@@ -12,6 +12,20 @@ The spacecraft is **Echo-01**. Future spacecraft in this series use Echo-02, Ech
 
 Open [Ultra HQ Earth](https://samran2.github.io/satellite-security-atlas/?lang=en&quality=ultra&kortti=0) for cloud bands, coasts and terrain from the original 8,192 × 4,096 NASA image. A small globe from the same NASA image appears first. The 4K map and visible detail stream into that view as you orbit. Automatic quality loads visible 8K regions in wide views on supported devices. Selecting **Ultra HQ** also enables them in smaller views. The model calculates atmospheric color from the Sun's direction and the path of light through the air. Sunlight glints over clear ocean when the viewing angle aligns with reflecting waves. Night lights follow a 2016 satellite composite. Both maps show archived observations. [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) · [Sunrise photographed from the ISS](https://science.nasa.gov/earth/earth-observatory/sunrise-from-the-station-152259/)
 
+## Would you send the next command?
+
+[Begin The Last Command](https://samran2.github.io/satellite-security-atlas/?story=H2&lang=en). Frost Valley and Echo-01 report different key identifiers after a planned change. Compare the event and receipt times, locate the source in 3D and decide whether the next command should go ahead. The story clock follows the selected UTC observation. Playback stops for your decision.
+
+- [The Missing Signal](https://samran2.github.io/satellite-security-atlas/?story=H1&lang=en) asks which silence warrants an investigation.
+- [A Matter of Seconds](https://samran2.github.io/satellite-security-atlas/?story=H3&lang=en) examines how timing uncertainty affects a queued observation.
+- [The Untrusted Image](https://samran2.github.io/satellite-security-atlas/?story=H4&lang=en) follows a product from processing to its recipients.
+
+Choose **Include in brief** on an observation, record your rationale and save the exercise report. **Open mission brief** gives you a printable summary and a technical appendix. The Markdown download remains available. Reports are saved in the current browser. Use the Data section to back up your workspace.
+
+### Security library
+
+Browse [33 controls](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=controls&lang=en), [14 risks](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=risks&lang=en) and [19 connections](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=links&lang=en). [Methodology and sources](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=methodology&lang=en) explains which data are simulated, calculated or historical. Edition 2026.12 records 14 reviewed mappings and eight drafts, each with a reason. The demo uses local interpretations of public references. In H2, comparing identifiers (SAT-20), checking recovery (SAT-21) and verifying command freshness (SAT-04) require distinct evidence.
+
 ### Ground stations
 
 Open [Frost Valley](https://samran2.github.io/satellite-security-atlas/?view=stations&station=north&lang=en), [Atlantic Cape](https://samran2.github.io/satellite-security-atlas/?view=stations&station=coast&lang=en) or [Copper Ridge](https://samran2.github.io/satellite-security-atlas/?view=stations&station=ridge&lang=en). Each fictional site demonstrates a separate pass over a 13 m tracking antenna. Drag or use the arrow keys to orbit, zoom with + and −, and press Home for the overview. Pause the pass or move the time slider to inspect the antenna's orientation.

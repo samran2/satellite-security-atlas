@@ -1,0 +1,22 @@
+.mission-brief { padding:0; width:min(820px,96vw); border:none; border-radius:12px; color:#132735; background:#e2e8ee; max-height:93dvh; overscroll-behavior:contain }
+.mission-brief::backdrop { background:#020812c9 }
+.mission-brief header { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; padding:10px 20px; background:#12212e }
+.mission-brief article { background:white; padding:clamp(20px,5vw,56px); font-size:14px; line-height:1.55; overflow-wrap:anywhere }
+.mission-brief article+article { margin-top:10px }
+.mission-brief section { padding:16px 0 16px 20px; margin:24px 0; border-left:3px solid #087771 }
+.mission-brief h1 { font-size:2.55em; line-height:1.2; margin-bottom:.3em; letter-spacing:-.04em }
+.mission-brief h2 { font-size:1.5em; margin:.4em 0; line-height:1.23; letter-spacing:-.025em }
+.mission-brief h3 { margin:1.5em 0 .4em; font-size:1em; color:#00655f; break-after:avoid }
+.mission-brief p { margin:.25em 0; white-space:pre-wrap }
+.brief-rule, .mission-brief footer { font: .85em/1.6 var(--mono); color:#40566a; border-top:1px solid #bcc9d0; padding-top:.7em }
+.brief-rule { border-top:2px solid #00655f; margin-bottom:2em; text-transform:uppercase; letter-spacing:.06em }
+.mission-brief footer { margin-top:2em }
+.brief-event { margin:1em 0; break-inside:avoid }
+.brief-event .mono { font-size:.85em }
+@media print {
+  body:has(.mission-brief[open]) #root, .mission-brief header { display:none }
+  body:has(.mission-brief[open]), .mission-brief[open] { background:white; color:#132735; display:block; position:static; margin:0; padding:0; width:100%; height:auto; max-width:none; max-height:none; overflow:visible; border:0 }
+  .mission-brief::backdrop { display:none }
+  .mission-brief article { padding:4mm; font-size:10pt; line-height:1.4 }
+  .mission-brief article+article { margin:0; break-before:page }
+}

@@ -96,13 +96,17 @@ const exerciseRun = z.strictObject({
   decision: label, reason: note, events: z.array(exerciseEventSchema).min(1).max(60),
   observationIds: z.array(identifier).max(60).optional(), followUp: note.optional(), controlIds: z.array(identifier).max(200).optional(),
   context: z.strictObject({
-    missionName: label, datasetVersion: label, exerciseTitle: label, question: label,
+    missionName: label, datasetVersion: label, exerciseTitle: label, question: label, edition: label.optional(),
     controlTitles: z.record(identifier, label),
+    evidenceByControl: z.record(identifier, z.array(identifier).max(60)).optional(),
   }).optional(),
 }).refine(run => {
   if (!run.context) return true
   const titles = run.context.controlTitles
   const ids = new Set(run.controlIds)
+  const links = run.context.evidenceByControl
+  if (links && (ids.size !== Object.keys(links).length || ![...ids].every(id => Object.hasOwn(links, id)
+    && new Set(links[id]).size === links[id].length && links[id].every(key => run.observationIds?.includes(key))))) return false
   return ids.size === run.controlIds?.length && ids.size === Object.keys(titles).length
     && [...ids].every(id => Object.hasOwn(titles, id))
 }, { path: ['controlIds'], message: t('Harjoitusajon suojausviitteet ja suojausten nimet eivät vastaa toisiaan.') })

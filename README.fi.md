@@ -12,6 +12,20 @@ Demon satelliitti on **Echo-01**. Sarjan seuraavat nimet ovat Echo-02 ja Echo-03
 
 [Avaa Maa Ultra HQ -laadulla](https://samran2.github.io/satellite-security-atlas/?lang=fi&quality=ultra&kortti=0). Päiväpuolen pilvet, rannikot ja maasto perustuvat NASAn alkuperäiseen 8 192 × 4 096 pikselin kuvaan. Ensimmäinen näkymä käyttää samasta NASA-kuvasta tehtyä pientä karttaa. Se tarkentuu lennon aikana 4K-kartalla ja näkyvien alueiden yksityiskohdilla. Leveässä näkymässä automaattinen laatu lataa näkyvät 8K-alueet laitetuen mukaan. **Ultra HQ** ottaa saman tarkkuuden käyttöön myös pienemmissä näkymissä. Horisontin väri riippuu Auringon suunnasta ja valon ilmakehässä kulkemasta matkasta. Pilvettömällä merellä auringonvalo välähtää, kun aaltojen heijastus osuu katselusuuntaan. Yöpuolen valot perustuvat vuoden 2016 satelliittihavaintoihin. Molemmat kartat ovat historiallisia. [NASAn yövalokartat](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) · [Auringonnousu avaruusasemalta](https://science.nasa.gov/earth/earth-observatory/sunrise-from-the-station-152259/)
 
+## Lähettäisitkö seuraavan komennon?
+
+[Aloita Viimeinen komento](https://samran2.github.io/satellite-security-atlas/?story=H2&lang=fi). Frost Valley ja Echo-01 ilmoittavat eri avaintunnisteet suunnitellun vaihdon jälkeen. Vertaa tapahtuma- ja vastaanottoaikoja, paikanna lähde 3D-mallissa ja tee päätös. Tarinan kello seuraa valitun havainnon UTC-aikaa. Toisto pysähtyy päätöstä varten.
+
+- [Kadonnut signaali](https://samran2.github.io/satellite-security-atlas/?story=H1&lang=fi) käsittelee kahden telemetriakatkoksen eroa.
+- [Sekunneista kiinni](https://samran2.github.io/satellite-security-atlas/?story=H3&lang=fi) näyttää, miten ajan epävarmuus vaikuttaa jonossa olevaan kuvaukseen.
+- [Kuva vailla varmistusta](https://samran2.github.io/satellite-security-atlas/?story=H4&lang=fi) seuraa tuotetta prosessoinnista vastaanottajille.
+
+Valitse havainnon kohdalta **Lisää koosteeseen**, kirjaa päätöksesi perustelu ja tallenna harjoitusmuistio. **Avaa missiokooste** tuo esiin tulostettavan yhteenvedon ja teknisen liitteen. Voit ladata raportin myös Markdown-muodossa. Muistiot säilyvät selaimessa. Varmuuskopioi työtila aineiston hallinnasta.
+
+### Turvallisuuskirjasto
+
+Kirjastossa on [33 suojausta](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=controls&lang=fi), [14 riskiä](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=risks&lang=fi) ja [19 yhteyttä](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=links&lang=fi). [Menetelmät ja lähteet](https://samran2.github.io/satellite-security-atlas/?view=library&shelf=methodology&lang=fi) erottaa simuloidut, lasketut ja historialliset tiedot. Julkaisu 2026.12 sisältää 14 tarkistettua lähdesovitusta ja kahdeksan perusteltua luonnosta. Sovitukset ovat paikallisia tulkintoja. H2:ssa tunnistevertailu (SAT-20), palautuminen (SAT-21) ja komennon tuoreus (SAT-04) vaativat erillistä näyttöä.
+
 ## Kiertoradan riskit
 
 - [Tutki epäiltyä yhteyshäiriötä](https://samran2.github.io/satellite-security-atlas/?tilanne=space-interference&lang=fi). Tarkastele antennia ja vertaa mission lokia riippumattoman seurannan havaintoihin. Toisen satelliitin tahallinen häirintä on yksi mahdollinen selitys.

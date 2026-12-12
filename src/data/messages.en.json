@@ -1,4 +1,5 @@
 {
+  "Kirjasto": "Library",
   "WebGL2 ei ole käytettävissä.": "WebGL 2 is unavailable.",
   "Valitse arvio": "Choose a rating",
   "Pisteytä vaikutus missioon ja sen todennäköisyys asteikolla 1–5. Varsinainen törmäystodennäköisyys arvioidaan ratatiedoista ja niiden epävarmuudesta.": "Rate the mission consequences and their likelihood on a scale of 1–5. Estimating the probability of collision requires orbital data and their uncertainties.",

@@ -1,3 +1,4 @@
+import { GROUND_OBSERVER_LATITUDE_DEG, GROUND_CROSSING_OFFSET_DEG } from '../scene/circularOrbit.ts'
 import type { StationId, StationPart } from '../domain/navigation.ts'
 import type { Language } from '../i18n.ts'
 
@@ -7,7 +8,7 @@ type Text = Record<Language, string>
 export const stations = {
   north: {
     code: 'GS-01', name: 'Frost Valley', terrain: copy('Northern highlands', 'Pohjoinen ylänkö'),
-    latitude: 58, offset: 3.65, start: -34,
+    latitude: GROUND_OBSERVER_LATITUDE_DEG, offset: GROUND_CROSSING_OFFSET_DEG, start: -34,
     issue: copy('Ice on the reflector', 'Jäätä heijastimella'),
     finding: copy('The station reports freezing fog. Reception weakens even as Echo-01 climbs above the local horizon.',
       'Asema ilmoittaa jäätävästä sumusta. Vastaanotto heikkenee, vaikka Echo-01 nousee paikallisen horisontin yläpuolelle.'),

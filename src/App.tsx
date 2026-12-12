@@ -1,6 +1,7 @@
 import { t } from './i18n.ts'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleAlert, X } from 'lucide-react'
+import { storyFor } from './data/stories.ts'
 import { demoMission } from './data/mission.ts'
 import { controlAssets } from './domain/mission.ts'
 import type { Mission, Status } from './domain/mission.ts'
@@ -20,6 +21,8 @@ import { Viewport } from './ui/Viewport.tsx'
 import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.tsx'
 import type { LogTab } from './ui/Worklog.tsx'
 
+const MissionStory = lazy(() => import('./ui/MissionStory.tsx'))
+const Library = lazy(() => import('./ui/Library.tsx'))
 const DeviceTestPanel = lazy(() => import('./ui/DeviceTestPanel.tsx'))
 const GroundStations = lazy(() => import('./ui/GroundStations.tsx'))
 const SkyPass = lazy(() => import('./ui/SkyPass.tsx'))
@@ -92,7 +95,8 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
   const exerciseId = reviewingCriteria ? 'H2' : route.exerciseId
   const inExercise = route.section === 'exercises' || reviewingCriteria
   const exercise = inExercise ? mission.exercises.find(item => item.id === exerciseId) : undefined
-  const player = useExercise(mission, exercise, reviewingCriteria)
+  const story = route.story && inExercise ? storyFor(mission, exercise) : undefined
+  const player = useExercise(mission, exercise, reviewingCriteria, !!story)
   const decisionReached = !!player.timeline && player.state.index >= player.timeline.gate
 
   useEffect(() => {
@@ -126,6 +130,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
 
   function navigate(next: Partial<Route>, replace = false) {
     const state = { ...route, ...next }
+    if (!next.story) state.story = undefined
     if (!guidedStep(state)) state.guided = undefined
     const url = new URL(routeUrl(state, location.pathname), location.origin)
     const currentQuery = new URLSearchParams(location.search)
@@ -250,10 +255,15 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     risk: id => navigate({ section: 'worklog', scenarioId: id, controlId: undefined, worklogRisk: true }),
     riskSummary: id => <RiskSummary workspace={workspace} missionId={mission.id} scenarioId={id} />,
     exercise: chooseExercise,
+    beginStory: id => navigate({ ...defaultRoute(mission.id), section: 'exercises', story: true, guided: undefined, exerciseId: id, assetId: undefined, scenarioId: undefined, controlId: undefined }),
+    trace: assetId => navigate({ section: 'atlas', view: 'overview', layer: 'links', assetId, controlId: undefined, scenarioId: undefined, card: true }),
+    openLibrary: shelf => navigate({ ...defaultRoute(mission.id), section: 'library', shelf, guided: undefined, exerciseId: undefined, assetId: undefined, scenarioId: undefined, controlId: undefined }),
   }
 
   const statusFor = (id: string): Status => statusOf(latestAssessment(workspace, mission.id, id))
   const changeSection = (section: Section) => {
+    if (section === 'library') return actions.openLibrary?.('controls')
+    if (section === 'exercises' && story) return chooseExercise()
     if (section === 'stations') {
       if (route.section !== 'stations') navigate({
         section, station: 'north', part: 'tracking', card: true, guided: undefined,
@@ -262,7 +272,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
       })
     } else navigate({ section, card: true, guided: undefined })
   }
-  const closePanel = () => navigate({ section: 'atlas', guided: undefined })
+  const closePanel = () => navigate({ section: 'atlas', guided: undefined, exerciseId: undefined })
   const detail = (id: string) => <AssessmentDetails workspace={workspace} missionId={mission.id} controlId={id} />
   const coverage = <Coverage workspace={workspace} mission={mission} />
   const guide = step && <GuidedDemo step={step} decisionReached={decisionReached} advance={advanceGuide} exit={exitGuide}
@@ -277,7 +287,14 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     <Header mission={mission} missions={missions} section={route.section} changeSection={changeSection} changeMission={id => navigate({ ...defaultRoute(id), assetId: undefined, scenarioId: undefined, controlId: undefined, exerciseId: undefined })} actions={actions} />
     {navigation.missing.length > 0 && <div className="banner" role="status"><CircleAlert size={18} /><span>{t("Kohdetta ei löytynyt. Avattiin lähin käytettävissä oleva näkymä.")}</span><button type="button" className="icon-button" aria-label={t("Sulje ilmoitus")} onClick={() => navigate({}, true)}><X size={16} /></button></div>}
     {failure && <div className="banner" role="alert"><CircleAlert size={18} /><span>{t("Paikallinen tallennus ·")} {t(failure)}</span></div>}
-    {route.section === 'stations' ? <main id="workspace" className="station-workspace" tabIndex={-1}>
+    {story && exercise && player.timeline ? <Suspense fallback={<main id="workspace" aria-busy="true">{story.title}</main>}>
+      <MissionStory key={exercise.id} story={story} mission={mission} exercise={exercise} player={player}
+        workspace={workspace} update={update} actions={actions} choose={chooseExercise} close={closePanel} />
+    </Suspense> : route.section === 'library' ? <main id="workspace" className="library-workspace" tabIndex={-1}>
+      <Suspense fallback={<div aria-busy="true">{t('Kirjasto')}</div>}>
+        <Library mission={mission} actions={actions} statusFor={statusFor} shelf={route.shelf ?? 'controls'} />
+      </Suspense>
+    </main> : route.section === 'stations' ? <main id="workspace" className="station-workspace" tabIndex={-1}>
       <Suspense fallback={<div aria-busy="true">{t('Maa-asemat')}</div>}>
         <GroundStations station={route.station ?? 'north'} part={route.part ?? 'tracking'} mission={mission}
           navigate={next => navigate(next)} actions={actions} />
@@ -294,7 +311,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
         onOpenCard={() => navigate({ card: true, section: 'atlas' })} onStartGuide={deviceTest || replay ? undefined : startGuide} engine={engine} restore={restore} restoreSlider={Boolean(restore.pose)}
         timeline={exercise && !reviewingCriteria ? <ExerciseTimeline player={player} /> : undefined} />
       {route.section === 'matrix' && <Matrix mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor} detail={detail} coverage={coverage} />}
-      {inExercise && <Exercises mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={actions.selectAsset} close={closePanel} guide={guide} />}
+      {inExercise && <Exercises actions={actions} mission={mission} exercise={exercise} player={player} workspace={workspace} update={update} choose={chooseExercise} focus={id => actions.selectAsset(id)} close={closePanel} guide={guide} />}
       {route.section === 'worklog' && <Worklog mission={mission} workspace={workspace} update={update} tab={route.worklogRisk ? 'risk' : controlLogTab} chooseTab={chooseLogTab}
         controlId={route.controlId} scenarioId={route.scenarioId} chooseControl={actions.selectControl} chooseScenario={id => {
           const assetId = mission.scenarios.find(item => item.id === id)?.assetIds[0]

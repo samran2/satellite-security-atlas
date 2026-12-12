@@ -35,7 +35,7 @@ const detailViews: Record<string, { target: Vector3; direction: Vector3; width: 
 }
 const lineColors = { Komento: 0x7cead9, Telemetria: 0x7ec5ff, Data: 0xb9a7ff, Luottamus: 0xf3cb87, Riippuvuus: 0xa2b4c5 }
 
-interface SceneState { view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
+interface SceneState { storyClock?: { epoch: number; elapsed: number }; view: View; layer: Layer; assetId?: string; related?: string[]; explosion: number; quality: Quality }
 interface SceneEvents { select: (id: string) => void; failure: () => void; ready: () => void }
 
 export class AtlasRenderer {
@@ -92,6 +92,7 @@ export class AtlasRenderer {
     this.skyAim = host.querySelector('[data-sky-aim]')
     this.skyAimLabel = host.querySelector('[data-sky-aim-label]')
     this.earth = createOrbitalEarth(this.scene, this.invalidate, homeDirection, {
+      storyEpoch: state.storyClock?.epoch,
       event: starlinkReplay ? 'starlink' : undefined,
       maxAnisotropy: this.renderer.capabilities.getMaxAnisotropy(),
     })
@@ -273,6 +274,7 @@ export class AtlasRenderer {
   setState(state: SceneState, options: { focus?: boolean; pose?: CameraPose; immediate?: boolean } = {}) {
     if (this.skyTarget && (state.view !== this.state.view || state.assetId !== this.state.assetId || state.layer !== this.state.layer || options.focus)) this.restoreOrbitView()
     this.state = state
+    if (state.storyClock) this.earth.setStoryTime(state.storyClock.elapsed)
     this.applyQuality()
     this.layoutParts()
     if (this.interiorVisible()) void this.model.loadInterior().then(() => {

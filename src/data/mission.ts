@@ -39,7 +39,7 @@ const metadata: Record<string, Partial<ExternalReference>> = {
   },
   'T1195.002': { title: 'Compromise Software Supply Chain', kind: 'Tekniikka', framework: mitre, version: '1.1', checked, tactics: ['Initial Access'] },
   'T1565.001': { title: 'Stored Data Manipulation', kind: 'Tekniikka', framework: mitre, version: '1.1', checked, tactics: ['Impact'] },
-  'SP 800-57 Pt. 1 Rev. 5': { title: 'Recommendation for Key Management', kind: 'Ohje', version: 'Rev. 5', checked },
+  'SP 800-57 Pt. 1 Rev. 5': { title: 'Recommendation for Key Management', kind: 'Ohje', version: 'Rev. 5', checked: '2026-12-12', verificationUrl: 'https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-57pt1r5.pdf#page=120' },
   'IR 8323 Rev. 1': { title: 'Foundational PNT Profile', kind: 'Ohje', version: 'Rev. 1', checked, verificationUrl: 'https://doi.org/10.6028/NIST.IR.8323r1' },
 }
 
@@ -137,9 +137,67 @@ const orbitalRiskMappings: Mapping[] = [
   },
 ]
 
+// A review date records a scope assessment, including decisions to leave a link in draft.
+const scopeReview: Record<string, Pick<Mapping, 'state' | 'rationale'>> = {
+  "telemetry-gap/CM0034": {
+    "state": "Tarkistettu",
+    "rationale": "Kriittisen telemetrian seuranta kattaa viimeisen eheän kehyksen seurannan. Odotettu yhteysikkuna on mission oma vertailutieto."
+  },
+  "state-conflict/DE-0002": {
+    "state": "Luonnos",
+    "rationale": "Mittauksen ja tilatunnuksen ero ei paikanna syytä alaslinkkiin. Tarvitaan riippumaton havainto linkiltä."
+  },
+  "state-conflict/CM0034": {
+    "state": "Tarkistettu",
+    "rationale": "Sovitus koskee kriittisten tilatietojen seurantaa. Mittauksen ja tilasiirtymän vertailu on paikallinen tarkistus."
+  },
+  "state-conflict/CM0044": {
+    "state": "Luonnos",
+    "rationale": "Turvatilan soveltuvuus vaatii laitekohtaiset ehdot. Pelkästä ristiriidasta ei voi päätellä, että ne täyttyvät."
+  },
+  "unapproved-boot/IA-0001": {
+    "state": "Luonnos",
+    "rationale": "Poikkeava käynnistysversio voi johtua paikallisesta palautuksesta. Toimitusketjun osuus on vielä osoittamatta."
+  },
+  "unapproved-boot/T1195.002": {
+    "state": "Luonnos",
+    "rationale": "Käynnistysloki ei yksilöi ohjelmiston alkuperää. Tarvitaan riippumaton yhteys koontiin tai jakeluun."
+  },
+  "payload-boundary/CM0034": {
+    "state": "Luonnos",
+    "rationale": "Rajapinnan hylkäyslaskurin luokittelu kriittiseksi telemetriaksi puuttuu. Tarkista luokitus ja mittauksen kattavuus."
+  },
+  "key-mismatch/SP 800-57 Pt. 1 Rev. 5": {
+    "state": "Tarkistettu",
+    "rationale": "Kohta 8.2.3 käsittelee avaimen vaihtoa. Tunnistevertailu SAT-20 ja palautumistesti SAT-21 ovat paikallisia. Komennon tuoreus SAT-04 vaatii oman näytön."
+  },
+  "clock-conflict/IR 8323 Rev. 1": {
+    "state": "Tarkistettu",
+    "rationale": "PNT-profiili kattaa riippuvuuden aikapalvelusta. Lähdevertailu ja hyväksyttävä aikaero määritellään missiokohtaisesti."
+  },
+  "station-report/NIST IR 8401": {
+    "state": "Tarkistettu",
+    "rationale": "Viite rajautuu maasegmentin telemetriatoimintoihin. Varauksen ja kuittauksen vertailu on harjoituksen oma tarkistus."
+  },
+  "handover-gap/T1078": {
+    "state": "Luonnos",
+    "rationale": "Epäselvä vastuunvaihto ei osoita käyttötilin väärinkäyttöä. Vaaditaan erillistä näyttöä tilin käytöstä."
+  },
+  "handover-gap/DE-0002": {
+    "state": "Luonnos",
+    "rationale": "Puuttuva kuittaus voi liittyä asemien väliseen kirjaamiseen. Alaslinkin tilasta ei ole riittävästi tietoa."
+  },
+  "handover-gap/NIST IR 8401": {
+    "state": "Tarkistettu",
+    "rationale": "Sovitus koskee maa-asemien komentovastuun hallintaa osana maasegmenttiä. Kuittauksen määräaika on paikallinen ehto."
+  }
+}
+
 const mappings: Mapping[] = scenarios.flatMap(scenario => {
   const keys = new Set(raw.controls.filter(control => scenario.controlIds.includes(control.id)).flatMap(control => referenceKeys(control.referenceRaw)))
   return [...keys].map(referenceId => {
+    const assessment = scopeReview[scenario.id + '/' + referenceId]
+    if (assessment) return { scenarioId: scenario.id, referenceId, ...assessment, checked: '2026-12-12' }
     const rationale = reviewed[scenario.id]?.[referenceId]
     return {
       scenarioId: scenario.id,
@@ -148,7 +206,7 @@ const mappings: Mapping[] = scenarios.flatMap(scenario => {
       rationale: rationale ?? (referenceId === 'IA-0006'
         ? 'Viite koskee erillistä isännöityä hyötykuormaa. Integroidun hyötykuorman soveltuvuus vaatii paikallisen perustelun.'
         : 'Yhteys on johdettu v0.2-suojauksen lähdeviitteestä. Tarkista soveltuvuus tähän uhkatilanteeseen.'),
-      checked: rationale ? checked : undefined,
+      checked: rationale ? checked : referenceId === 'IA-0006' ? '2026-12-12' : undefined,
     }
   })
 })

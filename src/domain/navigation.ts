@@ -1,6 +1,9 @@
+import { storyFor } from '../data/stories.ts'
 import type { Mission, Point } from './mission.ts'
 
-export const sections = ['atlas', 'stations', 'matrix', 'exercises', 'worklog', 'data'] as const
+export const sections = ['atlas', 'stations', 'matrix', 'exercises', 'worklog', 'data', 'library'] as const
+export const shelves = ['controls', 'risks', 'links', 'methodology'] as const
+export type Shelf = typeof shelves[number]
 export const stationIds = ['north', 'coast', 'ridge'] as const
 export const stationParts = ['tracking', 'radome', 'operations', 'power', 'standby'] as const
 export type StationId = typeof stationIds[number]
@@ -37,6 +40,8 @@ export interface Route {
   explosion: number
   card: boolean
   guided?: boolean
+  story?: boolean
+  shelf?: Shelf
   station?: StationId
   part?: StationPart
 }
@@ -81,7 +86,12 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
   }
   const controlId = readId('suojaus', mission.controls)
   const scenarioId = readId('tilanne', mission.scenarios)
-  const section = query.get('view') === 'stations' ? 'stations' : option(sections, query.get('nakymä'), base.section)
+  const storyId = readId('story', mission.exercises)
+  const story = storyFor(mission, mission.exercises.find(exercise => exercise.id === storyId))
+  if (storyId && !story) missing.push(storyId)
+  if (story) return { route: { ...base, section: 'exercises', exerciseId: storyId, story: true }, missing }
+  const screen = query.get('view')
+  const section = screen === 'stations' || screen === 'library' ? screen : option(sections, query.get('nakymä'), base.section)
   const assessmentView = query.get('arviointi')
   const worklogRisk = section === 'worklog' && (assessmentView === 'risk' || (!assessmentView && Boolean(scenarioId && !controlId)))
   const incident = mission.scenarios.find(scenario => scenario.id === scenarioId || (!scenarioId && controlId && scenario.controlIds.includes(controlId)))
@@ -100,6 +110,7 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
       explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
       card: query.get('kortti') !== '0',
       guided: query.get('opastus') === '1' && supportsGuidedDemo(mission) ? true : undefined,
+      ...(section === 'library' ? { shelf: option(shelves, query.get('shelf'), 'controls') } : {}),
       ...(section === 'stations' ? {
         station: option(stationIds, query.get('station'), 'north'),
         part: option(stationParts, query.get('part'), 'tracking'),
@@ -114,6 +125,15 @@ export function routeUrl(route: Route, basePath: string, privateState = false) {
   if (route.missionId !== 'kiertorata-01' && !privateState) return basePath
   const query = new URLSearchParams()
   if (route.missionId !== 'kiertorata-01') query.set('missio', route.missionId)
+  if (route.section === 'exercises' && route.story && route.exerciseId) {
+    query.set('story', route.exerciseId)
+    return `${basePath}?${query}`
+  }
+  if (route.section === 'library') {
+    query.set('view', 'library')
+    if (route.shelf) query.set('shelf', route.shelf)
+    return `${basePath}?${query}`
+  }
   if (route.section === 'stations') {
     query.set('view', 'stations')
     if (route.station) query.set('station', route.station)

@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css'
 import App from './App.tsx'
 import { language, t } from './i18n.ts'
 import './styles.css'
+import './ui/edition.css'
 
 const root = document.getElementById('root')
 document.documentElement.lang = language

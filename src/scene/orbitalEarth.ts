@@ -10,10 +10,11 @@ import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
 import { createEarthDetailTiles } from './earthDetailTiles.ts'
 import { eclipseAdaptation } from './earthshine.ts'
+import { GROUND_OBSERVER_LATITUDE_DEG, GROUND_CROSSING_OFFSET_DEG, STORY_TRANSIT_SECONDS, STORY_LONGITUDE_DEG } from './circularOrbit.ts'
 import { orbitalEphemeris, siderealGreenwichRadians } from './orbitalEphemeris.ts'
 
 type StarlinkOverlay = ReturnType<typeof import('./starlinkOverlay.ts').createStarlinkOverlay>
-interface OrbitalEarthOptions { event?: 'starlink'; maxAnisotropy?: number }
+interface OrbitalEarthOptions { storyEpoch?: number; event?: 'starlink'; maxAnisotropy?: number }
 
 const turn = Math.PI * 2
 const earthRotationRate = turn / 86_164.0905 // One sidereal day, in seconds.
@@ -98,7 +99,7 @@ void main() {
 export function createOrbitalEarth(
   scene: Scene, invalidate: () => void, referenceDirection = new Vector3(0, 0, 1), options: OrbitalEarthOptions = {},
 ) {
-  let epochMs = Date.now()
+  let epochMs = options.storyEpoch ?? Date.now()
   const epoch = new Date(epochMs)
   let startingGreenwich = siderealGreenwichRadians(epoch)
   let phaseAtEpoch = startingPhase
@@ -111,6 +112,15 @@ export function createOrbitalEarth(
   const orbitRadialAtZero = new Vector3(Math.cos(orbitNode), 0, -Math.sin(orbitNode))
   const orbitTangentAtZero = new Vector3(-Math.sin(orbitNode), 0, -Math.cos(orbitNode))
     .multiplyScalar(Math.cos(orbitInclination)).addScaledVector(worldUp, Math.sin(orbitInclination))
+  if (options.storyEpoch !== undefined) {
+    // Match the eastbound meridian pass drawn by the ground station.
+    const transit = siderealGreenwichRadians(new Date(epochMs + STORY_TRANSIT_SECONDS * 1000))
+      + STORY_LONGITUDE_DEG * Math.PI / 180
+    const latitude = (GROUND_OBSERVER_LATITUDE_DEG + GROUND_CROSSING_OFFSET_DEG) * Math.PI / 180
+    orbitRadialAtZero.set(Math.cos(latitude) * Math.cos(transit), Math.sin(latitude), -Math.cos(latitude) * Math.sin(transit))
+    orbitTangentAtZero.set(-Math.sin(transit), 0, -Math.cos(transit))
+    phaseAtEpoch = -STORY_TRANSIT_SECONDS * ORBIT_MEAN_MOTION_RAD_PER_S
+  }
   const crossTrack = new Vector3().crossVectors(orbitTangentAtZero, orbitRadialAtZero)
   const radial = new Vector3()
   const along = new Vector3()
@@ -318,6 +328,11 @@ export function createOrbitalEarth(
     },
     setDetailEnabled(enabled: boolean) {
       detail.setEnabled(enabled)
+    },
+    setStoryTime(seconds: number) {
+      if (options.storyEpoch === undefined || !Number.isFinite(seconds)) return
+      displayedSeconds = elapsedBeforeResume = seconds
+      invalidate()
     },
     setElapsedSeconds(seconds: number) {
       if (!archive || !Number.isFinite(seconds)) return
