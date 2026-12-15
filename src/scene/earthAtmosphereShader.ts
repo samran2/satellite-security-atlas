@@ -157,10 +157,12 @@ float cloudShading(vec3 point, vec2 uv, vec2 dx, vec2 dy) {
   return clamp(0.64 * a.r + 0.52 * b.r + 0.28 * c.r + 1.18 * dot(slope, light), -0.44, 0.44);
 }
 
+const mat2 cloudCells = mat2(81.0, 49.0, -24.5, 40.5);
+
 // Sub-grid cloud structure. The composite fixes the large-scale coverage.
 // The detail texture encodes zero-mean contrasts measured in three MODIS
 // cloud fields. Whole longitudinal turns keep the date line continuous.
-vec3 cloudDetail(vec3 albedo, vec3 point, vec2 uv, vec2 dx, vec2 dy, float water, float amount) {
+vec3 cloudDetail(vec3 albedo, vec3 point, vec2 uv, vec2 dx, vec2 dy, vec2 parallax, float water, float amount) {
   float base = min(albedo.r, min(albedo.g, albedo.b));
   float chroma = max(albedo.r, max(albedo.g, albedo.b)) - base;
   float marine = smoothstep(0.65, 1.0, water);
@@ -168,31 +170,47 @@ vec3 cloudDetail(vec3 albedo, vec3 point, vec2 uv, vec2 dx, vec2 dy, float water
   float mask = mix(landCloud, smoothstep(0.003, 0.024, base), marine);
   if (mask * amount <= 0.0) return albedo;
 
-  const mat2 cells = mat2(81.0, 49.0, -24.5, 40.5);
+  // Stretch the veil along a different axis and view it above the cell tops.
+  // Both layers use Earth-fixed UVs, with separate mip footprints.
+  const mat2 veil = mat2(23.0, -173.0, 16.0, 24.0);
   const mat2 filaments = mat2(159.0, -233.0, 116.5, 79.5);
   const mat2 wisps = mat2(501.0, 208.0, -104.0, 250.5);
-  vec3 a = textureGrad(cloudShape, cells * uv, cells * dx, cells * dy).rgb - 0.5;
+  vec3 a = textureGrad(cloudShape, cloudCells * uv, cloudCells * dx, cloudCells * dy).rgb - 0.5;
+  vec3 veilShape = textureGrad(cloudShape, veil * (uv + parallax), veil * dx, veil * dy).rgb - 0.5;
   vec3 b = textureGrad(cloudShape, filaments * uv, filaments * dx, filaments * dy).rgb - 0.5;
   vec3 c = textureGrad(cloudShape, wisps * uv, wisps * dx, wisps * dy).rgb - 0.5;
 
   float dense = smoothstep(0.08, 0.56, base);
   float layer = mix(0.82 * a.g + 0.65 * a.r, a.r, dense)
     + 0.56 * b.r + 0.42 * b.g + 0.32 * c.b + 0.20 * c.g;
+  float thin = (1.0 - smoothstep(0.035, 0.19, base)) * marine;
+  layer = mix(layer, 0.72 * veilShape.r + 0.48 * veilShape.b + 0.30 * layer, 0.55 * thin);
   vec3 east = normalize(vec3(point.z, 0.0, -point.x));
   vec2 light = vec2(dot(east, sunlight) / (2.0 * length(point.xz)), dot(cross(point, east), sunlight));
   vec2 stepSun = light * (1.1 / (PI * ${EARTH_RADIUS_KM}.0));
-  vec3 upSun = textureGrad(cloudShape, cells * (uv + stepSun), cells * dx, cells * dy).rgb - 0.5;
-  vec3 downSun = textureGrad(cloudShape, cells * (uv - stepSun), cells * dx, cells * dy).rgb - 0.5;
+  vec3 upSun = textureGrad(cloudShape, cloudCells * (uv + stepSun), cloudCells * dx, cloudCells * dy).rgb - 0.5;
+  vec3 downSun = textureGrad(cloudShape, cloudCells * (uv - stepSun), cloudCells * dx, cloudCells * dy).rgb - 0.5;
   float rim = mix(downSun.g - upSun.g, downSun.r - upSun.r, dense);
   float occlusion = max(0.0, mix(upSun.g - a.g, upSun.r - a.r, dense));
 
+  // Low sunlight also resolves the much larger slopes of cloud banks.
+  // Sample a softer octave to avoid outlining individual cells twice.
+  vec2 stepBank = stepSun * 9.0;
+  vec3 lit = textureGrad(earthMap, uv + stepBank, dx, dy).rgb;
+  vec3 lee = textureGrad(earthMap, uv - stepBank, dx, dy).rgb;
+  float sunward = min(lit.r, min(lit.g, lit.b));
+  float leeward = min(lee.r, min(lee.g, lee.b));
+  float slope = clamp((leeward - sunward) / (0.25 + base), -1.0, 1.0);
+  float relief = smoothstep(0.025, 0.32, base) * (1.0 - smoothstep(0.4, 0.95, dot(point, sunlight)));
+  float bank = relief * (0.53 * slope - 0.54 * max(0.0, sunward - base));
   // Vary optical thickness most at broken edges. Keep the unclouded
   // background and cap the highlights of optically thick cloud banks.
   float contrast = mix(3.65, 0.74, dense);
-  float gain = exp2(clamp(contrast * layer + 0.56 * rim - 0.6 * occlusion - 0.32 * (1.0 - dense), -3.6, 2.45));
+  float gain = exp2(clamp(contrast * layer + bank + 0.66 * rim - 0.64 * occlusion - 0.32 * (1.0 - dense), -3.6, 2.45));
   vec3 cloud = mix(vec3(max(0.0, base - 0.004)), max(albedo - vec3(0.004, 0.008, 0.037), 0.0), marine);
   vec3 changed = clamp(albedo + cloud * (gain - 1.0), 0.0, 1.0);
-  return mix(albedo, changed, amount * mask);
+  float shade = amount * mask * clamp(occlusion + max(0.0, -bank), 0.0, 1.0);
+  return mix(albedo, changed, amount * mask) * mix(vec3(1.0), vec3(0.74, 0.90, 1.06), shade);
 }
 
 vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) {
@@ -230,7 +248,7 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     float footprint = max(major / earthTileAnisotropy, abs(ax.x * ay.y - ax.y * ay.x) / max(major, 0.00001));
     float cloudAmount = (1.0 - smoothstep(0.45, 1.85, footprint)) * smoothstep(0.04, 0.25, viewCosine)
       * smoothstep(0.0, 0.12, solarCosine) * (1.0 - smoothstep(0.78, 0.95, abs(point.y)));
-    albedo = cloudDetail(albedo, point, dayUv, uvDx, uvDy, waterCoverage, cloudAmount);
+    albedo = cloudDetail(albedo, point, dayUv, uvDx, uvDy, dayUv - uv, waterCoverage, cloudAmount);
   }
   vec2 column = outwardColumn(1.0, viewCosine);
   vec3 viewTransmission = transmittance(column);
@@ -241,13 +259,27 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   vec3 surfaceSun = 1.65 * solarBeam(point);
   vec3 direct = max(solarCosine, 0.0) * surfaceSun;
   vec3 surfaceIrradiance = (ambient + direct) * viewTransmission;
+  // Higher, bright cloud tops see the Sun through a shorter atmospheric
+  // column. Model their illumination separately, including the first
+  // sunlight just before the surface reaches the terminator.
+  float neutralAlbedo = min(min(albedo.r, albedo.g), albedo.b);
+  float chroma = max(max(albedo.r, albedo.g), albedo.b) - neutralAlbedo;
+  float cloudTop = smoothstep(0.035, 0.36, neutralAlbedo) * (1.0 - smoothstep(0.065, 0.21, chroma))
+    * (1.0 - smoothstep(0.76, 0.92, abs(point.y))) * smoothstep(0.045, 0.21, viewCosine)
+    * smoothstep(-0.04, 0.04, solarCosine);
+  if (cloudTop > 0.0) {
+    vec3 incoming = solarBeam(point * (1.0 + deck));
+    vec3 above = transmittance(outwardColumn(1.0 + deck, viewCosine));
+    float exposure = 1.65 * max(0.0, solarCosine + 0.035);
+    vec3 skyFill = vec3(0.024, 0.037, 0.066) * diffuse;
+    vec3 elevated = (ambient + skyFill + exposure * incoming) * above;
+    surfaceIrradiance = mix(surfaceIrradiance, elevated, 0.83 * cloudTop);
+  }
   // Blue Marble is already color-balanced. Preserve the column's luminance without
   // applying a second strong white balance to daylit terrain and cloud albedo.
   float brightness = dot(surfaceIrradiance, vec3(0.2126, 0.7152, 0.0722));
   float daylightBalance = 0.95 * smoothstep(0.085, 0.37, solarCosine);
   vec3 surfaceColor = albedo * mix(surfaceIrradiance, vec3(brightness), daylightBalance);
-  float neutralAlbedo = min(min(albedo.r, albedo.g), albedo.b);
-  float chroma = max(max(albedo.r, albedo.g), albedo.b) - neutralAlbedo;
   float photographicDay = smoothstep(0.12, 0.42, solarCosine) * smoothstep(0.08, 0.32, viewCosine);
   if (photographicDay > 0.0) {
     // The global composite skews violet over dark water. Balance those pixels
@@ -258,7 +290,7 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     float dryLand = (1.0 - waterCoverage) * smoothstep(0.07, 0.30, albedo.r - albedo.b);
     surfaceColor *= mix(vec3(1.0), vec3(1.035, 0.97, 1.025), photographicDay * dryLand);
     if (portrait) surfaceColor *= mix(vec3(1.0), vec3(0.84, 0.76, 0.97), photographicDay * dryLand);
-    float cloudWhite = smoothstep(0.075, 0.36, neutralAlbedo) * (1.0 - smoothstep(0.09, 0.25, chroma));
+    float cloudWhite = cloudTop;
     float grey = dot(surfaceColor, vec3(0.2126, 0.7152, 0.0722));
     // Neutral sunlit tops, cooler light through thin maritime clouds.
     float marineCloud = smoothstep(0.52, 1.0, waterCoverage) * smoothstep(0.005, 0.065, neutralAlbedo);
@@ -287,12 +319,12 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     shift.x /= 2.0 * length(point.xz);
     vec3 overhead = filteredDay(earthMap, uv + shift, uvDx, uvDy);
     float white = min(overhead.r, min(overhead.g, overhead.b));
+    // Classify the original colour before modulating cloud opacity.
+    float grey = 1.0 - smoothstep(0.07, 0.18, max(overhead.r, max(overhead.g, overhead.b)) - white);
     if (cloudDetailReady) {
-      const mat2 cells = mat2(81.0, 49.0, -24.5, 40.5);
-      float opacity = textureGrad(cloudShape, cells * (uv + shift), 2.0 * cells * uvDx, 2.0 * cells * uvDy).g;
+      float opacity = textureGrad(cloudShape, cloudCells * (uv + shift), 2.0 * cloudCells * uvDx, 2.0 * cloudCells * uvDy).g;
       white *= 0.5 + opacity;
     }
-    float grey = 1.0 - smoothstep(0.07, 0.18, max(overhead.r, max(overhead.g, overhead.b)) - white);
     cloudShadow = grey * smoothstep(0.03, 0.30, white - neutralAlbedo) * smoothstep(0.4, 1.0, waterCoverage)
       * (1.0 - smoothstep(0.085, 0.32, neutralAlbedo))
       * smoothstep(0.065, 0.23, solarCosine) * (1.0 - smoothstep(0.76, 0.91, abs(point.y)));
