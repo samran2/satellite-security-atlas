@@ -7,6 +7,8 @@ const baseURL = `http://127.0.0.1:${port}${mount}`
 
 export default defineConfig({
   ...shared,
+  // Software WebGL on hosted runners can take longer to draw the first frame.
+  ...(process.env.CI ? { reporter: 'list' as const, timeout: 90_000, expect: { timeout: 25_000 } } : {}),
   testMatch: ['**/pages.smoke.ts', '**/english.spec.ts', '**/english-import.spec.ts'],
   outputDir: './test-results/pages',
   use: { ...shared.use, baseURL },

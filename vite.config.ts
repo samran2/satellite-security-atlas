@@ -22,7 +22,7 @@ export default defineConfig({
       ...localHeaders,
       'Content-Security-Policy': [
         "default-src 'self'", "base-uri 'none'", "frame-ancestors 'none'", "object-src 'none'",
-        "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "connect-src 'self'", "form-action 'none'",
+        "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "connect-src 'self' https://gibs.earthdata.nasa.gov", "form-action 'none'",
       ].join('; '),
     },
   },

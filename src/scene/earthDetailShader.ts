@@ -1,5 +1,6 @@
 export const earthDetailShader = /* glsl */ `
 uniform sampler2D earthDayTiles[8];
+uniform vec4 observations;
 uniform float earthDayTileWeights[8];
 uniform float earthTileAnisotropy;
 uniform sampler2D terrainTiles[4];
@@ -88,7 +89,61 @@ vec3 sampleCoherentEarthTile(int tile, ivec3 neighbors, vec2 local, vec2 localDx
   return result / amount;
 }
 
+#ifdef USE_OBSERVATIONS
+// Visible-light mosaics can contain black swath gaps. Blend satellite
+// coverage continuously, preferring the least oblique GOES observation.
+float signalStrength(vec3 rgb) {
+  return smoothstep(0.0015, 0.008, max(rgb.r, max(rgb.g, rgb.b)));
+}
+
+vec3 observationColour(vec2 uv, vec2 dx, vec2 dy, bool smoothClose) {
+  vec3 base = textureGrad(earthMap, uv, dx, dy).rgb;
+  if (observations.x > 0.0) {
+    vec3 daily = smoothClose ? filteredDay(earthDayTiles[0], uv, dx, dy)
+                             : textureGrad(earthDayTiles[0], uv, dx, dy).rgb;
+    base = mix(base, daily, signalStrength(daily));
+  }
+  if (observations.w > 0.0) {
+    vec3 incoming = smoothClose ? filteredDay(earthDayTiles[3], uv, dx, dy)
+                                : textureGrad(earthDayTiles[3], uv, dx, dy).rgb;
+    base = mix(base, incoming, signalStrength(incoming));
+  }
+  float longitude = (uv.x - 0.5) * 2.0 * PI;
+  vec2 cosine = cos(longitude + radians(vec2(75.2, 137.0))) * cos((uv.y - 0.5) * PI);
+  vec2 weight = smoothstep(vec2(0.28), vec2(0.58), cosine) * observations.yz;
+  vec3 east = vec3(0.0), west = vec3(0.0);
+  if (weight.x > 0.0) {
+    east = smoothClose ? filteredDay(earthDayTiles[1], uv, dx, dy) : textureGrad(earthDayTiles[1], uv, dx, dy).rgb;
+    weight.x *= signalStrength(east);
+  }
+  if (weight.y > 0.0) {
+    west = smoothClose ? filteredDay(earthDayTiles[2], uv, dx, dy) : textureGrad(earthDayTiles[2], uv, dx, dy).rgb;
+    weight.y *= signalStrength(west);
+  }
+  float useGeo = max(weight.x, weight.y);
+  weight *= exp2(14.0 * (cosine - max(cosine.x, cosine.y)));
+  vec3 geo = (weight.x * east + weight.y * west) / max(0.000001, weight.x + weight.y);
+  return mix(base, geo, useGeo);
+}
+
+bool observing() { return dot(observations, observations) > 0.0; }
+
+vec3 cloudReference(vec2 uv, vec2 dx, vec2 dy) {
+  if (observing()) return observationColour(uv, dx, dy, false);
+  return textureGrad(earthMap, uv, dx, dy).rgb;
+}
+
+#else
+bool observing() { return false; }
+vec3 cloudReference(vec2 uv, vec2 dx, vec2 dy) {
+  return textureGrad(earthMap, uv, dx, dy).rgb;
+}
+#endif
+
 vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
+  #ifdef USE_OBSERVATIONS
+  return observationColour(uv, uvDx, uvDy, true);
+  #else
   vec2 inGrid = vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0)) * earthTileGrid;
   ivec2 cell = ivec2(min(floor(inGrid), earthTileGrid - 1.0));
   int row = 1 - cell.y; // The assets are named north-to-south; texture V increases northwards.
@@ -117,6 +172,7 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
   if (blend <= 0.0) return base;
   vec3 detail = sampleCoherentEarthTile(tile, neighbors, local, localDx, localDy);
   return mix(base, detail, blend);
+  #endif
 }
 
 // The two NASA products are from different dates. Transfer only short-scale

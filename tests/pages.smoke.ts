@@ -805,3 +805,49 @@ test('an orbital risk deep link opens the evidence and a linked control at the P
   await page.getByRole('button', { name: /^SAT-32\b/ }).click()
   await expect(page.getByRole('heading', { name: 'Conjunction uncertainty assessment', exact: true })).toBeVisible()
 })
+
+test('NOAA is opt-in, keeps source times separate and restores the archive', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-12-12T08:30:00Z'))
+  const external: string[] = []
+  let jpeg = Buffer.alloc(0)
+  await page.route('https://gibs.earthdata.nasa.gov/**', async route => {
+    const url = new URL(route.request().url())
+    external.push(url.href)
+    const headers = { 'Access-Control-Allow-Origin': '*' }
+    if (url.searchParams.has('LAYER')) return route.fulfill({
+      headers, contentType: 'application/xml',
+      body: '<Domains><DimensionDomain><Domain>2026-12-12T07:00:00Z/2026-12-12T08:00:00Z/PT10M</Domain></DimensionDomain></Domains>',
+    })
+    return route.fulfill({ headers, contentType: 'image/jpeg', body: jpeg })
+  })
+  await page.goto('?view=earth&lang=en')
+  const canvas = page.locator('.stage canvas')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
+  const button = page.getByRole('button', { name: 'Earth settings', exact: true })
+  await button.click()
+  expect(external).toHaveLength(0)
+  jpeg = Buffer.from(await page.evaluate(() => {
+    const image = document.createElement('canvas')
+    image.width = 2048
+    image.height = 1024
+    const context = image.getContext('2d')!
+    context.fillStyle = '#4677a4'
+    context.fillRect(0, 0, image.width, image.height)
+    return image.toDataURL('image/jpeg').split(',')[1]
+  }), 'base64')
+  const panel = page.getByRole('dialog', { name: 'Earth settings' })
+  await panel.getByRole('button', { name: /NOAA/ }).click()
+  await expect(panel.locator('time')).toHaveText(['2026-12-11 UTC', '2026-12-12 08:00 UTC', '2026-12-12 08:00 UTC', '2026-12-12 UTC'], { timeout: 30000 })
+  await expect(canvas).toHaveAttribute('data-earth-imagery', 'noaa')
+  expect(external).toHaveLength(6)
+  await page.keyboard.press('Escape')
+  await expect(panel).not.toBeVisible()
+  await expect(canvas).toHaveAttribute('data-camera-subject', 'earth')
+  await button.click()
+  await panel.getByRole('button', { name: /Blue Marble/ }).click()
+  await expect(canvas).toHaveAttribute('data-earth-imagery', 'archive')
+  await expect(panel.locator('time')).toHaveCount(0)
+})

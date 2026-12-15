@@ -125,6 +125,16 @@ export class AtlasRenderer {
     this.motionChanged()
   }
 
+  get observationWidth() {
+    return this.width < 680 || this.state.quality === 'light' ? 2048 : 4096
+  }
+
+  setObservation(slot: number, image: ImageBitmap | null) {
+    if (this.stopped || this.contextLost || this.capturing) throw Error('Scene unavailable')
+    this.earth.setObservation(slot, image)
+    this.canvas.dataset.earthImagery = image || slot === 3 ? 'noaa' : 'archive'
+  }
+
   pose(): CameraPose {
     return { position: this.camera.position.toArray(), target: this.controls.target.toArray() }
   }

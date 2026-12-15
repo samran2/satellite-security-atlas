@@ -1,0 +1,26 @@
+.earth-trigger.icon-button { display:inline-flex; gap:5px; align-items:center; padding:4px 6px; font-size:11px; color:#d5e1ed }
+.earth-trigger[data-active=true] { color:var(--accent); background:#183334; border-radius:8px }
+.earth-settings dialog { box-sizing:border-box; margin:auto; width:min(390px,calc(100vw - 28px)); max-height:88dvh; padding:22px; background:#0d151f; color:var(--text); border:1px solid #36485e; border-radius:18px; box-shadow:0 12px 60px #0009; text-align:left }
+.earth-settings dialog::backdrop { background:#04070da3; backdrop-filter:blur(4px) }
+.earth-settings header,.observation-times div { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.earth-settings h2 { font-size:21px; font-weight:600; letter-spacing:-.03em; margin:0 }
+.earth-settings h3,.earth-settings .earth-source { font:11px var(--mono); color:#a0b6ca; margin:20px 0 10px }
+.earth-settings h3 { text-transform:uppercase; letter-spacing:.09em }
+.earth-choice { width:100%; min-height:68px; display:flex; align-items:center; gap:12px; padding:12px; margin:8px 0; background:#131e2b; border:1px solid var(--line); border-radius:12px; text-align:left; color:var(--text); font-size:14px }
+.earth-choice svg { flex:none }
+.earth-choice span { flex:1 }
+.earth-choice small { display:block; font-size:12px; line-height:1.4; margin-top:4px; color:#c6d6e5 }
+.earth-choice[aria-pressed=true] { border-color:#4bcbbc; background:#123131; color:var(--accent) }
+.earth-choice:hover { border-color:#93b4ce }
+.earth-settings p { margin:14px 0 0; font-size:13px; color:#bdcede; line-height:1.55 }
+.earth-settings p[role=status] { color:#91e7db }
+.observation-times { font-size:12px; margin:16px 0 4px }
+.observation-times div { flex-wrap:wrap; padding:7px 0; border-bottom:1px solid var(--line) }
+.observation-times dd { margin:0; color:#c8dcec; font:11px var(--mono) }
+.stage-key { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+@media(max-width:900px) { .earth-trigger .earth-label { display:none } }
+@media(max-width:480px) { .stage-footnote:has(.earth-settings) .stage-key { display:none } .stage-footnote:has(.earth-settings) .footnote-actions { width:100%; justify-content:flex-end } }
+.stage.cinema > .stage-footnote:has(.earth-settings) { display:block; position:absolute; inset:max(14px,env(safe-area-inset-top)) 14px auto auto; border:0; background:transparent; min-height:0; padding:0 }
+.stage.cinema .stage-footnote .stage-key,.stage.cinema .footnote-actions > :not(.earth-settings) { display:none }
+.stage.cinema:has(.cinema-controls .cinema-subject:disabled) .earth-settings { display:none }
+.stage.cinema .earth-trigger { padding:8px 11px; background:#0b141fd9; border-radius:20px; border:1px solid #ffffff36 }

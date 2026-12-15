@@ -196,8 +196,8 @@ vec3 cloudDetail(vec3 albedo, vec3 point, vec2 uv, vec2 dx, vec2 dy, vec2 parall
   // Low sunlight also resolves the much larger slopes of cloud banks.
   // Sample a softer octave to avoid outlining individual cells twice.
   vec2 stepBank = stepSun * 9.0;
-  vec3 lit = textureGrad(earthMap, uv + stepBank, dx, dy).rgb;
-  vec3 lee = textureGrad(earthMap, uv - stepBank, dx, dy).rgb;
+  vec3 lit = cloudReference(uv + stepBank, dx, dy);
+  vec3 lee = cloudReference(uv - stepBank, dx, dy);
   float sunward = min(lit.r, min(lit.g, lit.b));
   float leeward = min(lee.r, min(lee.g, lee.b));
   float slope = clamp((leeward - sunward) / (0.25 + base), -1.0, 1.0);
@@ -317,7 +317,7 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     vec2 localSun = vec2(dot(east, sunlight), dot(cross(point, east), sunlight));
     vec2 shift = localSun * (deck / (max(0.16, solarCosine) * PI));
     shift.x /= 2.0 * length(point.xz);
-    vec3 overhead = filteredDay(earthMap, uv + shift, uvDx, uvDy);
+    vec3 overhead = observing() ? cloudReference(uv + shift, uvDx, uvDy) : filteredDay(earthMap, uv + shift, uvDx, uvDy);
     float white = min(overhead.r, min(overhead.g, overhead.b));
     // Classify the original colour before modulating cloud opacity.
     float grey = 1.0 - smoothstep(0.07, 0.18, max(overhead.r, max(overhead.g, overhead.b)) - white);

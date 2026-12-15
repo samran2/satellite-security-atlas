@@ -1,7 +1,7 @@
 import {
-  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3, Vector4,
+  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4,
 } from 'three'
-import type { PerspectiveCamera, Scene, Texture } from 'three'
+import type { PerspectiveCamera, Scene } from 'three'
 import { celestialDiscShader } from './celestialDiscShader.ts'
 import { createCelestialProjection } from './celestialProjection.ts'
 import { cloudRelief } from './cloudRelief.ts'
@@ -135,6 +135,15 @@ export function createOrbitalEarth(
   const detail = createEarthDetailTiles(invalidate)
   const terrain = createEarthTerrainTiles(invalidate)
   let terrainEnabled = false
+  let detailEnabled = false
+  const observations = Array<Texture<ImageBitmap> | null>(8).fill(null)
+  const haveObservation = new Vector4(0, 0, 0, 0)
+  function releaseObservation(slot: number) {
+    observations[slot]?.dispose()
+    observations[slot]?.image.close()
+    observations[slot] = null
+    haveObservation.setComponent(slot, 0)
+  }
   let stars: ReturnType<typeof import('./orbitalStars.ts').createOrbitalStars> | undefined
   let requestedStars = false
   let archive: StarlinkOverlay | null = null
@@ -143,6 +152,9 @@ export function createOrbitalEarth(
   const uniforms = {
     ...celestial.uniforms,
     ...detail.uniforms,
+    // NOAA and the archived 8K mosaic share the same texture slots.
+    earthDayTiles: { value: detail.uniforms.earthDayTiles.value },
+    observations: { value: haveObservation },
     ...terrain.uniforms,
     earthTileAnisotropy: { value: Math.min(8, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
@@ -340,11 +352,42 @@ export function createOrbitalEarth(
       playing = next
       synchronizeClock()
     },
+    setObservation(slot: number, image: ImageBitmap | null) {
+      // Retire the partial mosaic only after the completed day replaces it.
+      if (!image && slot === 3 && haveObservation.x) {
+        releaseObservation(slot)
+        invalidate()
+        return
+      }
+      if (!!image !== !!haveObservation.lengthSq()) {
+        if (image) material.defines.USE_OBSERVATIONS = 1
+        else delete material.defines.USE_OBSERVATIONS
+        material.needsUpdate = true
+      }
+      if (image) {
+        const texture = new Texture(image)
+        texture.colorSpace = SRGBColorSpace
+        texture.wrapS = RepeatWrapping
+        texture.anisotropy = 8
+        texture.needsUpdate = true
+        detail.setEnabled(false)
+        releaseObservation(slot)
+        observations[slot] = texture
+        haveObservation.setComponent(slot, 1)
+        uniforms.earthDayTiles.value = observations
+      } else {
+        for (let i = 0; i < 4; i++) releaseObservation(i)
+        uniforms.earthDayTiles.value = detail.uniforms.earthDayTiles.value
+        detail.setEnabled(detailEnabled)
+      }
+      invalidate()
+    },
     setDetailEnabled(enabled: boolean, native: boolean) {
+      detailEnabled = enabled
       terrainEnabled = native
       loadCloudDetail()
       if (!native) terrain.setEnabled(false)
-      detail.setEnabled(enabled)
+      detail.setEnabled(enabled && !haveObservation.lengthSq())
     },
     setStoryTime(seconds: number) {
       if (options.storyEpoch === undefined || !Number.isFinite(seconds)) return
@@ -429,6 +472,7 @@ export function createOrbitalEarth(
       document.removeEventListener('visibilitychange', synchronizeClock)
       archive?.dispose()
       stars?.dispose()
+      for (let i = 0; i < 4; i++) releaseObservation(i)
       detail.dispose()
       terrain.dispose()
       mesh.removeFromParent()
