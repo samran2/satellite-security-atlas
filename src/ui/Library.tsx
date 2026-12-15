@@ -36,6 +36,19 @@ function Methodology({ mission, actions }: Pick<Props, 'mission' | 'actions'>) {
         'Echo-01 ja maa-asemat ovat kuvitteellisia. Ympyräratamallin nopeus 550 km:n korkeudessa on noin 7,59 km/s. Atlas etenee tosiajassa. Tarinassa kello siirtyy käsikirjoitettujen UTC-havaintojen välillä. Kierto ja zoomaus liikuttavat vain kameraa.')}</p>
       <p>{say('The Earth imagery is historical. Celestial positions are calculated. The Starlink replay uses a recorded set of orbital elements. Exercise telemetry, delays and outcomes are synthetic. No real commands are transmitted.',
         'Maan kuvat ovat historiallisia. Taivaankappaleiden sijainnit lasketaan. Starlink-toisto käyttää tallennettuja rataelementtejä. Harjoitusten telemetria, viiveet ja tulokset on luotu harjoitteluun. Oikeita komentoja ei lähetetä.')}</p>
+      <section className="imagery-credit" aria-labelledby="nasa-imagery">
+        <h3 id="nasa-imagery">{say('NASA imagery', 'NASAn kuvalähteet')}</h3>
+        <p>{say('NASA Earth Observatory provides the Blue Marble surface and cloud mosaics and the Black Marble night lights. Cloud detail draws on a Terra MODIS image of the Pacific by Jeff Schmaltz, NASA LANCE/EOSDIS Rapid Response. The 3D view simulates cloud height, light and shadows.',
+          'Maan pinta ja pilvialueet perustuvat NASA Earth Observatoryn Blue Marble -kuviin ja yövalot Black Marble -kuviin. Pilvien yksityiskohdissa käytetään Jeff Schmaltzin Terra MODIS -kuvaa Tyyneltämereltä (NASA LANCE/EOSDIS Rapid Response). Pilvien korkeus, valaistus ja varjot ovat laskennallisia.')}</p>
+        <a href="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&amp;VERSION=1.3.0&amp;REQUEST=GetMap&amp;LAYERS=MODIS_Terra_CorrectedReflectance_TrueColor&amp;STYLES=&amp;CRS=EPSG:4326&amp;BBOX=57.99,11.58,61.99,19.58&amp;WIDTH=768&amp;HEIGHT=768&amp;FORMAT=image/jpeg&amp;TIME=2024-06-05" target="_blank" rel="noopener noreferrer">
+          {say('Compare clouds over Sweden · 5 June 2024', 'Vertaa pilviä Ruotsin yllä · 5.6.2024')} <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
+        <p>{say('This separate reference image comes from NASA’s Global Imagery Browse Services (GIBS), part of the Earth Science Data and Information System (ESDIS). The demo uses archived imagery and does not stream weather.',
+          'Erillisen vertailukuvan tarjoaa NASAn Global Imagery Browse Services (GIBS), joka kuuluu Earth Science Data and Information System -järjestelmään (ESDIS). Demo käyttää arkistokuvia eikä hae ajantasaista säätä.')}</p>
+        <a href={`${import.meta.env.BASE_URL}kolmannen-osapuolen-lisenssit.txt`} target="_blank" rel="noopener noreferrer">
+          {say('Image credits and licenses', 'Kuvien tekijät ja lisenssit')} <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
+      </section>
       <h3>{say('Release history', 'Julkaisuhistoria')}</h3>
       <p>{say('v0.2 supplied the original controls and exercises. Orbit Atlas added orbital hazards and ground sites. Edition 2026.12 connects four stories to their source observations, reviews the local mappings and adds a printable brief.',
         'Versiossa v0.2 määriteltiin alkuperäiset suojaukset ja harjoitukset. Atlas lisäsi kiertoradan riskit ja maa-asemat. Julkaisu 2026.12 yhdistää neljä tarinaa havaintoihin, arvioi lähdesovitukset ja tuo tulostettavan koosteen.')}</p>

@@ -46,3 +46,10 @@
   .library-method { margin-top:21px }
 }
 @media (max-width:410px) { .library nav button { flex:1 0 46% } }
+
+.imagery-credit { margin-top:26px; padding:20px; border:1px solid var(--line); background:#101a26; border-radius:14px }
+.library-method .imagery-credit h3 { margin:0 0 8px; font-size:19px }
+.library-method .imagery-credit p { font-size:14px }
+.imagery-credit a { display:inline-flex; align-items:center; gap:5px; padding:6px 0; color:var(--accent); font-size:14px; font-weight:550; line-height:1.55 }
+.imagery-credit a:hover { text-decoration:underline }
+.imagery-credit svg { flex:none }
