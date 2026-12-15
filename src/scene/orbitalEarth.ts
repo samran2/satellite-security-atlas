@@ -8,7 +8,7 @@ import { cloudRelief } from './cloudRelief.ts'
 import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from './circularOrbit.ts'
 import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
-import { createEarthDetailTiles } from './earthDetailTiles.ts'
+import { createEarthDetailTiles, createEarthTerrainTiles } from './earthDetailTiles.ts'
 import { eclipseAdaptation } from './earthshine.ts'
 import { GROUND_OBSERVER_LATITUDE_DEG, GROUND_CROSSING_OFFSET_DEG, STORY_TRANSIT_SECONDS, STORY_LONGITUDE_DEG } from './circularOrbit.ts'
 import { orbitalEphemeris, siderealGreenwichRadians } from './orbitalEphemeris.ts'
@@ -135,6 +135,8 @@ export function createOrbitalEarth(
   const cameraOrientation = new Quaternion()
   const celestial = createCelestialProjection(epochMs, earthAngularRadius)
   const detail = createEarthDetailTiles(invalidate)
+  const terrain = createEarthTerrainTiles(invalidate)
+  let terrainEnabled = false
   let stars: ReturnType<typeof import('./orbitalStars.ts').createOrbitalStars> | undefined
   let requestedStars = false
   let archive: StarlinkOverlay | null = null
@@ -143,7 +145,8 @@ export function createOrbitalEarth(
   const uniforms = {
     ...celestial.uniforms,
     ...detail.uniforms,
-    earthTileAnisotropy: { value: Math.min(4, Math.max(1, options.maxAnisotropy ?? 1)) },
+    ...terrain.uniforms,
+    earthTileAnisotropy: { value: Math.min(8, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
     cloudShape: { value: cloudRelief() },
     darkAdaptation: { value: 0 },
@@ -212,7 +215,7 @@ export function createOrbitalEarth(
     if (disposed) { map.dispose(); return }
     map.colorSpace = SRGBColorSpace
     map.wrapS = RepeatWrapping
-    map.anisotropy = 4
+    map.anisotropy = 8
     uniforms.earthMap.value?.dispose()
     uniforms.earthMap.value = map
     mapReady = true
@@ -291,12 +294,13 @@ export function createOrbitalEarth(
     get ready() { return ready },
     get refinement() {
       if (fullMapState === 'failed' && !mapReady) return 'degraded'
-      if (!refinementStarted || fullMapState === 'loading' || masksPending > 0 || detail.loading) return 'loading'
-      return fullMapState === 'failed' || maskFailed || detail.degraded ? 'degraded' : 'ready'
+      if (!refinementStarted || fullMapState === 'loading' || masksPending > 0 || detail.loading || terrain.loading) return 'loading'
+      return fullMapState === 'failed' || maskFailed || detail.degraded || terrain.degraded ? 'degraded' : 'ready'
     },
     refineAfterFirstFrame,
     get detailTiles() { return detail.count },
-    get detailTransitioning() { return detail.transitioning },
+    get terrainTiles() { return terrain.count },
+    get detailTransitioning() { return detail.transitioning || terrain.transitioning },
     get eventInfo() { return ready ? archive?.info ?? null : null },
     get eventFailed() { return archiveFailed },
     get bodies() { return celestial.bodies },
@@ -326,7 +330,9 @@ export function createOrbitalEarth(
       playing = next
       synchronizeClock()
     },
-    setDetailEnabled(enabled: boolean) {
+    setDetailEnabled(enabled: boolean, native: boolean) {
+      terrainEnabled = native
+      if (!native) terrain.setEnabled(false)
       detail.setEnabled(enabled)
     },
     setStoryTime(seconds: number) {
@@ -377,10 +383,16 @@ export function createOrbitalEarth(
       uniforms.pixelAngle.value = 2 * vertical / viewportHeight
       uniforms.greenwich.value = (startingGreenwich + earthRotationRate * elapsed) % turn
       const horizontal = vertical * uniforms.aspect.value
-      if (refinementStarted) detail.update({
-        origin: uniforms.origin.value, forward, right, up, horizontal, vertical,
-        greenwich: uniforms.greenwich.value, now,
-      })
+      if (refinementStarted) {
+        const frame = { origin: uniforms.origin.value, forward, right, up, horizontal, vertical,
+          greenwich: uniforms.greenwich.value, now }
+        detail.update(frame)
+        // The entire disk rarely needs finer samples. Prioritize visible detail
+        // after the 4K base is available and stream native terrain on approach.
+        terrain.setEnabled(terrainEnabled && fullMapState === 'ready'
+          && (!portrait || camera.position.length() <= 7.5 || viewportHeight >= 1800))
+        terrain.update(frame)
+      }
       celestial.update(elapsed, satelliteKm, inertialToModel, forward, right, up, horizontal, vertical)
       const solarCosine = radial.dot(celestial.inertialSun)
       const adaptation = portrait ? 0 : eclipseAdaptation(solarCosine)
@@ -407,6 +419,7 @@ export function createOrbitalEarth(
       archive?.dispose()
       stars?.dispose()
       detail.dispose()
+      terrain.dispose()
       mesh.removeFromParent()
       uniforms.earthMap.value?.dispose()
       uniforms.cloudShape.value.dispose()

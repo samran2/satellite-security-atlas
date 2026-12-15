@@ -415,7 +415,7 @@ test('the Pages atlas shows its static Earth background if both day maps are mis
   await expect(page.getByRole('link', { name: 'View from the ground', exact: true })).toBeVisible()
 })
 
-test('desktop Automatic loads a visible subset of the 8K Earth tiles at the Pages path', async ({ page }) => {
+test('desktop Automatic streams visible cloud and terrain tiles at the Pages path', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const shipped = new Set((await readdir(new URL('../public/media/', import.meta.url)))
     .map(file => `/satellite-security-atlas/media/${file}`)
@@ -454,6 +454,7 @@ test('desktop Automatic loads a visible subset of the 8K Earth tiles at the Page
     expect(await tile.finished()).toBeNull()
     await expect(canvas).toHaveAttribute('data-earth-detail-tiles', /^[1-9]\d*$/)
     await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
+    await expect(canvas).toHaveAttribute('data-earth-terrain-tiles', /^[1-4]$/)
     await page.waitForLoadState('networkidle')
     expect([...requested].every(path => shipped.has(path))).toBe(true)
     expect(requested.size).toBeLessThan(shipped.size)

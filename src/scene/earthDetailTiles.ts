@@ -1,8 +1,6 @@
 import { SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import type { Texture } from 'three'
 
-const columns = 4
-const tileCount = 8
 const capacity = 4
 const gridSteps = 10
 const fadeMs = 220
@@ -24,8 +22,9 @@ interface EarthDetailFrame extends EarthDetailView {
 
 type LoadTile = (url: string) => Promise<Texture>
 
-function visibleCoverage({ origin, forward, right, up, horizontal, vertical, greenwich }: EarthDetailView) {
-  const hits = new Uint16Array(tileCount)
+function visibleCoverage({ origin, forward, right, up, horizontal, vertical, greenwich }: EarthDetailView, columns: number) {
+  const rows = columns / 2
+  const hits = new Uint16Array(columns * rows)
   const ray = new Vector3()
   const originClearance = origin.lengthSq() - 1
 
@@ -41,7 +40,8 @@ function visibleCoverage({ origin, forward, right, up, horizontal, vertical, gre
     const longitude = Math.atan2(-ray.z, ray.x) - greenwich
     const unwrapped = longitude / turn + 0.5
     const column = Math.floor((unwrapped - Math.floor(unwrapped)) * columns)
-    const row = ray.y >= 0 ? 0 : 1
+    const v = Math.asin(Math.max(-1, Math.min(1, ray.y))) / Math.PI + 0.5
+    const row = Math.max(0, rows - 1 - Math.floor(v * rows))
     hits[row * columns + column]++
   }
 
@@ -61,8 +61,9 @@ function visibleCoverage({ origin, forward, right, up, horizontal, vertical, gre
   return hits
 }
 
-/** Sparse texture slots match the shader's antimeridian-first tile IDs. */
-export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTile) {
+// Keep an independent ceiling per layer. Pending downloads occupy slots too.
+function createTileCache(invalidate: () => void, loadTile: LoadTile | undefined, columns: number, prefix: string) {
+  const tileCount = columns * columns / 2
   const textureLoader = loadTile ? null : new TextureLoader()
   const load = loadTile ?? (url => textureLoader!.loadAsync(url))
   const textures = Array<Texture | null>(tileCount).fill(null)
@@ -99,14 +100,14 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
       const requestedGeneration = generation
       const row = Math.floor(id / columns)
       const column = id % columns
-      const url = `${import.meta.env?.BASE_URL ?? '/'}media/earth-detail-${row}-${column}.webp`
+      const url = `${import.meta.env?.BASE_URL ?? '/'}media/${prefix}-${row}-${column}.webp`
       void load(url).then(texture => {
         pending.delete(id)
         if (disposed || !enabled || requestedGeneration !== generation || !wanted.has(id)) {
           texture.dispose()
         } else {
           texture.colorSpace = SRGBColorSpace
-          texture.anisotropy = 4
+          texture.anisotropy = 8
           textures[id] = texture
           resident.add(id)
         }
@@ -128,10 +129,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
   }
 
   return {
-    uniforms: {
-      earthDayTiles: { value: textures },
-      earthDayTileWeights: { value: weights },
-    },
+    textures, weights, resident,
     get count() { return resident.size },
     get transitioning() { return transitioning },
     get loading() { return enabled && (transitioning || [...wanted].some(id => !resident.has(id))) },
@@ -144,7 +142,7 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
     },
     update(frame: EarthDetailFrame) {
       if (!enabled || disposed) return
-      const coverage = visibleCoverage(frame)
+      const coverage = visibleCoverage(frame, columns)
       visibleTileFailed = [...failed].some(id => coverage[id] > 0)
       const priority = (id: number) => coverage[id] + (resident.has(id) || pending.has(id) ? 2 : 0)
       wanted = new Set([...coverage.keys()]
@@ -168,5 +166,51 @@ export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTi
       enabled = false
       clear()
     },
+  }
+}
+
+export function createEarthDetailTiles(invalidate: () => void, loadTile?: LoadTile) {
+  const cache = createTileCache(invalidate, loadTile, 4, 'earth-detail')
+  return expose(cache, {
+    earthDayTiles: { value: cache.textures },
+    earthDayTileWeights: { value: cache.weights },
+  })
+}
+
+// A fixed-size set of four samplers keeps the whole sky shader within the
+// WebGL 2 minimum of sixteen texture units even with all 72 source regions.
+export function createEarthTerrainTiles(invalidate: () => void, loadTile?: LoadTile) {
+  const columns = 12
+  const cache = createTileCache(invalidate, loadTile, columns, 'terrain/bmng')
+  const textures = Array<Texture | null>(capacity).fill(null)
+  const locations = new Float32Array(3 * capacity)
+  const sync = () => {
+    let i = 0
+    for (const id of cache.resident) {
+      textures[i] = cache.textures[id]
+      locations[i * 3] = id % columns
+      locations[i * 3 + 1] = columns / 2 - 1 - Math.floor(id / columns)
+      locations[i * 3 + 2] = cache.weights[id]
+      i++
+    }
+    textures.fill(null, i)
+    locations.fill(0, i * 3)
+  }
+  return expose(cache, {
+    terrainTiles: { value: textures },
+    terrainLocations: { value: locations },
+  }, sync)
+}
+
+function expose<T>(cache: ReturnType<typeof createTileCache>, uniforms: T, sync?: () => void) {
+  return {
+    uniforms,
+    get count() { return cache.count },
+    get transitioning() { return cache.transitioning },
+    get loading() { return cache.loading },
+    get degraded() { return cache.degraded },
+    setEnabled(enabled: boolean) { cache.setEnabled(enabled); sync?.() },
+    update(frame: EarthDetailFrame) { cache.update(frame); sync?.() },
+    dispose() { cache.dispose(); sync?.() },
   }
 }

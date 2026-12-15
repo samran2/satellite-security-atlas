@@ -147,10 +147,14 @@ float cloudShading(vec3 point, vec2 uv, vec2 dx, vec2 dy) {
   const mat2 fine = mat2(136.0, -203.0, 101.5, 68.0);
   vec3 a = textureGrad(cloudShape, coarse * uv, coarse * dx, coarse * dy).rgb - 0.5;
   vec3 b = textureGrad(cloudShape, fine * uv, fine * dx, fine * dy).rgb - 0.5;
-  vec3 east = normalize(vec3(point.z, 0.0, -point.x));
+  // Band-limited small-scale relief remains locked to the cloud field on zoom.
+  const mat2 micro = mat2(447.0, 226.0, -113.0, 223.5);
+  vec3 c = textureGrad(cloudShape, micro * uv, micro * dx, micro * dy).rgb - 0.5;
+  vec3 east = vec3(point.z, 0.0, -point.x) * inversesqrt(max(dot(point.xz, point.xz), 0.000001));
   vec2 light = vec2(dot(east, sunlight), dot(cross(point, east), sunlight));
   vec2 slope = a.gb * mat2(0.8, 0.6, -0.6, 0.8) + b.gb * mat2(0.31, -0.46, 0.46, 0.31);
-  return clamp(0.75 * a.r + 0.36 * b.r + 0.92 * dot(slope, light), -0.48, 0.48);
+  slope += c.gb * mat2(0.31, 0.16, -0.16, 0.31);
+  return clamp(0.64 * a.r + 0.52 * b.r + 0.28 * c.r + 1.18 * dot(slope, light), -0.44, 0.44);
 }
 
 vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) {
@@ -159,9 +163,10 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
   vec2 uv = vec2(longitude / (2.0 * PI), latitude / PI) + 0.5;
   vec2 uvDx = equirectangularGradient(point, ray, distance, rayDx);
   vec2 uvDy = equirectangularGradient(point, ray, distance, rayDy);
-  vec3 albedo = sampleEarthDay(uv, uvDx, uvDy);
   float solarCosine = dot(point, sunlight);
   float viewCosine = max(0.0, dot(point, -ray));
+  vec3 albedo = sampleEarthDay(uv, uvDx, uvDy);
+  if (solarCosine > -0.05) albedo = resolveTerrain(albedo, uv, uvDx, uvDy, viewCosine);
   vec2 column = outwardColumn(1.0, viewCosine);
   vec3 viewTransmission = transmittance(column);
   // The day texture remains the terrain's reflectance. Diffuse twilight fades into the unlit surface.
@@ -205,6 +210,22 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
     float edgeLight = 1.0 - smoothstep(0.15, 0.78, neutralAlbedo);
     surfaceColor *= 1.0 + cover * (0.85 + 0.85 * edgeLight) * cloudShading(point, uv, uvDx, uvDy);
   }
+  // Approximate cloud shadows with an offset along the local sun direction.
+  // Limit the estimate to visibly neutral clouds above open water to avoid
+  // casting shadows from hills, snow or bright deserts in the RGB composite.
+  float cloudShadow = 0.0;
+  if (waterCoverage > 0.4 && solarCosine > 0.065 && abs(point.y) < 0.91 && neutralAlbedo < 0.32) {
+    vec3 east = normalize(vec3(point.z, 0.0, -point.x));
+    vec2 localSun = vec2(dot(east, sunlight), dot(cross(point, east), sunlight));
+    vec2 shift = localSun * (6.0 / (${EARTH_RADIUS_KM}.0 * max(0.16, solarCosine) * PI));
+    shift.x /= 2.0 * length(point.xz);
+    vec3 overhead = textureGrad(earthMap, uv + shift, uvDx, uvDy).rgb;
+    float white = min(overhead.r, min(overhead.g, overhead.b));
+    float grey = 1.0 - smoothstep(0.07, 0.18, max(overhead.r, max(overhead.g, overhead.b)) - white);
+    cloudShadow = grey * smoothstep(0.03, 0.30, white - neutralAlbedo) * waterCoverage
+      * smoothstep(0.065, 0.23, solarCosine) * (1.0 - smoothstep(0.76, 0.91, abs(point.y)));
+    surfaceColor *= 1.0 - 0.43 * cloudShadow;
+  }
   // Open the midtones in low daylight, preserving deep eclipse and the
   // physical brightness falloff at the limb. Compress only the highlights.
   float lowSun = smoothstep(-0.09, 0.06, solarCosine) * (1.0 - smoothstep(0.12, 0.68, solarCosine));
@@ -217,7 +238,7 @@ vec3 earthSurface(vec3 point, vec3 ray, float distance, vec3 rayDx, vec3 rayDy) 
       // The observed composite already includes clouds and sea ice. Use the
       // weakest linear-light channel to estimate how much open water is visible.
       float clearWater = waterCoverage * (1.0 - smoothstep(0.016, 0.30, neutralAlbedo));
-      surfaceColor += clearWater * glint * surfaceSun * viewTransmission;
+      surfaceColor += (1.0 - cloudShadow) * clearWater * glint * surfaceSun * viewTransmission;
     }
   }
   if (nightLightsReady && solarCosine < -0.035) {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SRGBColorSpace, Texture, Vector3 } from 'three'
-import { createEarthDetailTiles } from '../src/scene/earthDetailTiles.ts'
+import { readFileSync } from 'node:fs'
+import { createEarthDetailTiles, createEarthTerrainTiles } from '../src/scene/earthDetailTiles.ts'
 
 const deg = Math.PI / 180
 const north = new Vector3(0, 1, 0)
@@ -149,4 +150,60 @@ test('failed and outdated loads preserve the fallback without filling slots', as
   assert.equal(late.disposals, 1)
   assert.equal(detail.count, 0)
   assert.equal(harness.invalidations, invalidations)
+})
+
+test('native terrain maps the antimeridian to four fixed samplers and releases them on disable', async () => {
+  const tiles = new Map<string, ReturnType<typeof trackedTexture>>()
+  const terrain = createEarthTerrainTiles(() => {}, async url => {
+    const item = trackedTexture()
+    tiles.set(url.split('/').at(-1)!, item)
+    return item.texture
+  })
+  const seam = frame(0, 180)
+  terrain.setEnabled(true)
+  terrain.update(seam)
+  await Promise.resolve()
+  terrain.update(seam)
+  terrain.update({ ...seam, now: 220 })
+  assert.deepEqual([...tiles.keys()].sort(), [
+    'bmng-2-0.webp', 'bmng-2-11.webp', 'bmng-3-0.webp', 'bmng-3-11.webp',
+  ])
+  const { terrainTiles, terrainLocations } = terrain.uniforms
+  assert.equal(terrain.count, 4)
+  assert.equal(terrainTiles.value.length, 4)
+  for (let i = 0; i < 4; i++) {
+    const [x, y, weight] = terrainLocations.value.slice(i * 3, i * 3 + 3)
+    assert.equal(weight, 1)
+    assert.equal(terrainTiles.value[i], tiles.get(`bmng-${5 - y}-${x}.webp`)?.texture)
+  }
+  terrain.setEnabled(false)
+  assert.ok(terrainTiles.value.every(t => t === null))
+  assert.ok(terrainLocations.value.every(v => v === 0))
+  assert.ok([...tiles.values()].every(item => item.disposals === 1))
+  terrain.dispose()
+})
+
+test('native relief falls back to the composite if a tile is missing', async () => {
+  const terrain = createEarthTerrainTiles(() => {}, async () => { throw Error('Unavailable') })
+  terrain.setEnabled(true)
+  terrain.update(frame(-45, 50))
+  await Promise.resolve()
+  terrain.update(frame(-45, 50))
+  assert.equal(terrain.degraded, true)
+  assert.equal(terrain.count, 0)
+  assert.equal(terrain.loading, false)
+  assert.ok(terrain.uniforms.terrainLocations.value.every(v => v === 0))
+  terrain.dispose()
+})
+
+test('every 30-degree terrain region includes its four-pixel sampling gutter', () => {
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 12; col++) {
+      const file = new URL(`../public/media/terrain/bmng-${row}-${col}.webp`, import.meta.url)
+      const data = readFileSync(file)
+      assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8 ')
+      assert.equal(data.readUInt16LE(26) & 0x3fff, 1808)
+      assert.equal(data.readUInt16LE(28) & 0x3fff, 1808)
+    }
+  }
 })

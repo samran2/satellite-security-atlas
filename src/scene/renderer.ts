@@ -350,16 +350,19 @@ export class AtlasRenderer {
 
   private applyQuality() {
     const quality = this.cinema && this.state.quality !== 'light' ? 'high' : this.state.quality
-    const enableEarthDetail = quality === 'high' || (quality === 'auto' && this.width >= 900)
-    this.earth.setDetailEnabled(enableEarthDetail && this.renderer.capabilities.maxTextureSize >= 4096)
+    const wide = this.width >= 740
+    const detail = quality === 'high' || (quality === 'auto' && wide)
+    const native = quality !== 'light' && (detail || window.devicePixelRatio >= 1.5)
+    const capable = this.renderer.capabilities.maxTextureSize >= 4096
+    this.earth.setDetailEnabled(capable && detail, capable && native)
     const shadows = quality === 'high' || (quality === 'auto' && this.width >= 600)
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows
       this.renderer.shadowMap.needsUpdate = shadows
     }
-    const cap = quality === 'light' ? 1 : quality === 'high' ? 2 : this.width < 600 ? 1.22 : 1.5
+    const cap = quality === 'light' ? 1 : quality === 'high' ? 2 : this.width < 600 ? 1.55 : 1.65
     // Downsample thin rails and cell traces even on a 1x display, with a bounded pixel budget.
-    const sampleScale = this.cinema && quality === 'high' ? Math.min(1.6, Math.sqrt(3200000 / (this.width * this.height))) : 1
+    const sampleScale = quality === 'high' ? Math.min(1.6, Math.sqrt(3200000 / (this.width * this.height))) : 1
     const ratio = Math.min(Math.max(window.devicePixelRatio || 1, sampleScale), cap,
       7680 / Math.max(this.width, this.height), Math.sqrt(7680 * 4320 / (this.width * this.height)))
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
@@ -564,6 +567,7 @@ export class AtlasRenderer {
     this.canvas.dataset.earthState = this.earth.ready ? 'ready' : 'fallback'
     this.canvas.dataset.earthRefinement = this.earth.refinement
     this.canvas.dataset.earthDetailTiles = String(this.earth.detailTiles)
+    this.canvas.dataset.earthTerrainTiles = String(this.earth.terrainTiles)
     this.canvas.dataset.orbitSeconds = this.earth.elapsedSeconds.toFixed(3)
     this.canvas.dataset.frameCount = String(++this.rendered)
     this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls)

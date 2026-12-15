@@ -2,6 +2,8 @@ export const earthDetailShader = /* glsl */ `
 uniform sampler2D earthDayTiles[8];
 uniform float earthDayTileWeights[8];
 uniform float earthTileAnisotropy;
+uniform sampler2D terrainTiles[4];
+uniform vec3 terrainLocations[4];
 
 const float earthTileCore = 2048.0;
 const float earthTileGutter = 4.0;
@@ -42,6 +44,16 @@ vec3 sampleCoherentEarthTile(int tile, ivec3 neighbors, vec2 local, vec2 localDx
   vec2 dx = localDx * coreRatio;
   vec2 dy = localDy * coreRatio;
   vec3 center = sampleEarthTile(tile, tileUv, dx, dy);
+  // Recover local contrast where one atlas texel spans several display pixels.
+  // The footprint still selects the mip level on oblique views.
+  float footprint2 = max(dot(dx, dx), dot(dy, dy)) * earthTileSize * earthTileSize;
+  if (footprint2 < 1.0) {
+    float magnified = 1.0 - smoothstep(0.06, 1.0, footprint2);
+    float span = 1.35 * inversesqrt(max(0.000001, footprint2));
+    vec3 neighborhood = sampleEarthTile(tile, tileUv, dx * span, dy * span);
+    vec3 limit = 0.18 * center + 0.004;
+    center = max(vec3(0.0), center + magnified * clamp(0.38 * (center - neighborhood), -limit, limit));
+  }
   vec2 nearEdge = 0.5 * (1.0 - smoothstep(vec2(0.0), vec2(2.0 / earthTileCore), min(local, 1.0 - local)));
   if (neighbors.y == tile) nearEdge.y = 0.0;
   if (nearEdge.x + nearEdge.y <= 0.0) return center;
@@ -100,5 +112,58 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
   vec3 detail = sampleCoherentEarthTile(tile, neighbors, local, localDx, localDy);
   if (blend >= 1.0) return detail;
   return mix(textureGrad(earthMap, uv, uvDx, uvDy).rgb, detail, blend);
+}
+
+// The two NASA products are from different dates. Transfer only short-scale
+// relief and coastline contrast from the finer one, retaining the colour,
+// sea ice and cloud locations from the global composite.
+vec3 terrainBand(sampler2D map, vec2 local, vec2 dx, vec2 dy) {
+  vec2 texel = (local * 1800.0 + 4.0) / 1808.0;
+  vec3 fine = textureGrad(map, texel, dx, dy).rgb;
+  vec3 coarse = textureLod(map, texel, 1.85).rgb;
+  return clamp((fine - coarse) / (0.043 + coarse), vec3(-0.74), vec3(1.05));
+}
+
+vec3 resolveTerrain(vec3 albedo, vec2 uv, vec2 dx, vec2 dy, float viewCosine) {
+  if (viewCosine <= 0.04 || (terrainLocations[0].z + terrainLocations[1].z
+      + terrainLocations[2].z + terrainLocations[3].z) <= 0.0) return albedo;
+  const vec2 grid = vec2(12.0, 6.0);
+  vec2 cell = vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0)) * grid;
+  vec2 tile = min(floor(cell), grid - 1.0);
+  vec2 local = cell - tile;
+  int slot = -1;
+  float weight = 0.0;
+  for (int i = 0; i < 4; i++) {
+    if (all(equal(tile, terrainLocations[i].xy)) && terrainLocations[i].z > 0.0) {
+      slot = i;
+      weight = terrainLocations[i].z;
+    }
+  }
+  if (slot < 0) return albedo;
+  vec2 tx = dx * grid * (1800.0 / 1808.0);
+  vec2 ty = dy * grid * (1800.0 / 1808.0);
+  vec2 orthogonal = vec2(ty.y, -ty.x);
+  float a = length(tx + orthogonal);
+  float b = length(tx - orthogonal);
+  float major = 904.0 * (a + b);
+  float minor = 904.0 * abs(a - b);
+  float footprint = max(minor, major / earthTileAnisotropy);
+  weight *= (1.0 - smoothstep(1.0, 3.5, footprint)) * smoothstep(0.04, 0.20, viewCosine);
+  // Fade the high-frequency residual itself at the edge, including while
+  // a neighbour is absent. The lower-frequency globe is continuous beneath it.
+  vec2 border = min(local, 1.0 - local) * 1800.0;
+  weight *= smoothstep(1.5, 10.0 + major, min(border.x, border.y));
+  float neutral = min(albedo.r, min(albedo.g, albedo.b));
+  float colour = max(albedo.r, max(albedo.g, albedo.b)) - neutral;
+  float cloud = smoothstep(0.045, 0.31, neutral) * (1.0 - smoothstep(0.06, 0.21, colour));
+  weight *= 1.0 - cloud;
+  if (weight <= 0.0) return albedo;
+  vec3 band;
+  if (slot == 0) band = terrainBand(terrainTiles[0], local, tx, ty);
+  else if (slot == 1) band = terrainBand(terrainTiles[1], local, tx, ty);
+  else if (slot == 2) band = terrainBand(terrainTiles[2], local, tx, ty);
+  else band = terrainBand(terrainTiles[3], local, tx, ty);
+  float relief = dot(band, vec3(0.32, 0.55, 0.13));
+  return clamp(albedo * (1.0 + weight * (0.93 * relief + 0.27 * band)), 0.0, 1.0);
 }
 `
