@@ -10,16 +10,40 @@ const float earthTileGutter = 4.0;
 const float earthTileSize = earthTileCore + 2.0 * earthTileGutter;
 const vec2 earthTileGrid = vec2(4.0, 2.0);
 
+// A 4 x 4 cubic B-spline reconstructed with four bilinear reads. A single
+// bilinear footprint leaves a visible kink at every source texel near nadir.
+vec3 filteredDay(sampler2D map, vec2 uv, vec2 dx, vec2 dy) {
+  vec2 size = vec2(textureSize(map, 0));
+  vec2 sx = dx * size;
+  vec2 sy = dy * size;
+  float footprint = max(dot(sx, sx), dot(sy, sy));
+  if (footprint >= 0.49) return textureGrad(map, uv, dx, dy).rgb;
+
+  vec2 p = uv * size - 0.5;
+  vec2 f = fract(p);
+  vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g / 6.0;
+  vec2 w3 = f * f * f / 6.0;
+  vec2 left = w0 + (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  vec2 a = (floor(p) + 0.5 - w0 / left) / size;
+  vec2 b = (floor(p) + 1.5 + w3 / (1.0 - left)) / size;
+  vec3 top = mix(textureLod(map, vec2(b.x, a.y), 0.0).rgb, textureLod(map, a, 0.0).rgb, left.x);
+  vec3 bottom = mix(textureLod(map, b, 0.0).rgb, textureLod(map, vec2(a.x, b.y), 0.0).rgb, left.x);
+  vec3 cubic = mix(bottom, top, left.y);
+  if (footprint <= 0.0625) return cubic;
+  return mix(cubic, textureGrad(map, uv, dx, dy).rgb, smoothstep(0.0625, 0.49, footprint));
+}
+
 vec3 sampleEarthTile(int tile, vec2 uv, vec2 uvDx, vec2 uvDy) {
   // WebGL requires each sampler array access to have a constant index.
-  if (tile == 0) return textureGrad(earthDayTiles[0], uv, uvDx, uvDy).rgb;
-  if (tile == 1) return textureGrad(earthDayTiles[1], uv, uvDx, uvDy).rgb;
-  if (tile == 2) return textureGrad(earthDayTiles[2], uv, uvDx, uvDy).rgb;
-  if (tile == 3) return textureGrad(earthDayTiles[3], uv, uvDx, uvDy).rgb;
-  if (tile == 4) return textureGrad(earthDayTiles[4], uv, uvDx, uvDy).rgb;
-  if (tile == 5) return textureGrad(earthDayTiles[5], uv, uvDx, uvDy).rgb;
-  if (tile == 6) return textureGrad(earthDayTiles[6], uv, uvDx, uvDy).rgb;
-  return textureGrad(earthDayTiles[7], uv, uvDx, uvDy).rgb;
+  if (tile == 0) return filteredDay(earthDayTiles[0], uv, uvDx, uvDy);
+  if (tile == 1) return filteredDay(earthDayTiles[1], uv, uvDx, uvDy);
+  if (tile == 2) return filteredDay(earthDayTiles[2], uv, uvDx, uvDy);
+  if (tile == 3) return filteredDay(earthDayTiles[3], uv, uvDx, uvDy);
+  if (tile == 4) return filteredDay(earthDayTiles[4], uv, uvDx, uvDy);
+  if (tile == 5) return filteredDay(earthDayTiles[5], uv, uvDx, uvDy);
+  if (tile == 6) return filteredDay(earthDayTiles[6], uv, uvDx, uvDy);
+  return filteredDay(earthDayTiles[7], uv, uvDx, uvDy);
 }
 
 ivec3 earthTileNeighbors(int row, int column, vec2 local) {
@@ -43,40 +67,23 @@ vec3 sampleCoherentEarthTile(int tile, ivec3 neighbors, vec2 local, vec2 localDx
   vec2 tileUv = (vec2(earthTileGutter) + local * earthTileCore) / earthTileSize;
   vec2 dx = localDx * coreRatio;
   vec2 dy = localDy * coreRatio;
-  vec3 center = sampleEarthTile(tile, tileUv, dx, dy);
-  // Recover local contrast where one atlas texel spans several display pixels.
-  // The footprint still selects the mip level on oblique views.
-  float footprint2 = max(dot(dx, dx), dot(dy, dy)) * earthTileSize * earthTileSize;
-  if (footprint2 < 1.0) {
-    float magnified = 1.0 - smoothstep(0.06, 1.0, footprint2);
-    float span = 1.35 * inversesqrt(max(0.000001, footprint2));
-    vec3 neighborhood = sampleEarthTile(tile, tileUv, dx * span, dy * span);
-    vec3 limit = 0.18 * center + 0.004;
-    center = max(vec3(0.0), center + magnified * clamp(0.38 * (center - neighborhood), -limit, limit));
-  }
   vec2 nearEdge = 0.5 * (1.0 - smoothstep(vec2(0.0), vec2(2.0 / earthTileCore), min(local, 1.0 - local)));
   if (neighbors.y == tile) nearEdge.y = 0.0;
-  if (nearEdge.x + nearEdge.y <= 0.0) return center;
-
-  // Tiles are encoded independently. Blend their same-location gutter samples across
-  // the seam so slight compression differences do not form a hard line.
+  // Only a two-texel seam needs neighbouring samples. Keep one call site
+  // so software WebGL compilers don't inline the cubic filter four times.
   vec2 offset = mix(vec2(coreRatio), vec2(-coreRatio), step(vec2(0.5), local));
-  float amount = (1.0 - nearEdge.x) * (1.0 - nearEdge.y);
-  vec3 result = center * amount;
-  if (nearEdge.x > 0.0 && earthDayTileWeights[neighbors.x] > 0.0) {
-    float part = nearEdge.x * (1.0 - nearEdge.y);
-    result += part * sampleEarthTile(neighbors.x, tileUv + vec2(offset.x, 0.0), dx, dy);
-    amount += part;
-  }
-  if (nearEdge.y > 0.0 && earthDayTileWeights[neighbors.y] > 0.0) {
-    float part = (1.0 - nearEdge.x) * nearEdge.y;
-    result += part * sampleEarthTile(neighbors.y, tileUv + vec2(0.0, offset.y), dx, dy);
-    amount += part;
-  }
-  if (nearEdge.x * nearEdge.y > 0.0 && earthDayTileWeights[neighbors.z] > 0.0) {
-    float part = nearEdge.x * nearEdge.y;
-    result += part * sampleEarthTile(neighbors.z, tileUv + offset, dx, dy);
-    amount += part;
+  ivec4 ids = ivec4(tile, neighbors);
+  int taps = nearEdge.x + nearEdge.y > 0.0 ? 4 : 1;
+  vec3 result = vec3(0.0);
+  float amount = 0.0;
+  for (int i = 0; i < taps; i++) {
+    vec2 side = vec2(i % 2, i / 2);
+    vec2 weights = mix(1.0 - nearEdge, nearEdge, side);
+    float part = weights.x * weights.y;
+    if (part > 0.0 && earthDayTileWeights[ids[i]] > 0.0) {
+      result += part * sampleEarthTile(ids[i], tileUv + offset * side, dx, dy);
+      amount += part;
+    }
   }
   return result / amount;
 }
@@ -87,8 +94,6 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
   int row = 1 - cell.y; // The assets are named north-to-south; texture V increases northwards.
   int tile = row * 4 + cell.x;
   float blend = earthDayTileWeights[tile];
-  if (blend <= 0.0) return textureGrad(earthMap, uv, uvDx, uvDy).rgb;
-
   vec2 localDx = uvDx * earthTileGrid;
   vec2 localDy = uvDy * earthTileGrid;
   // Singular values of the UV Jacobian give the ellipse axes in texels per pixel.
@@ -104,14 +109,14 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
   vec2 inside = smoothstep(vec2(0.0), width, min(local, 1.0 - local));
   float footprint = mix(major, max(minor, major / earthTileAnisotropy), min(inside.x, inside.y));
   float fine = 1.0 - smoothstep(3.0, 8.0, footprint);
-  if (fine <= 0.0) return textureGrad(earthMap, uv, uvDx, uvDy).rgb;
 
   ivec3 neighbors = earthTileNeighbors(row, cell.x, local);
   blend = coherentTileWeight(tile, neighbors, inside) * fine;
-  if (blend <= 0.0) return textureGrad(earthMap, uv, uvDx, uvDy).rgb;
+  vec3 base = vec3(0.0);
+  if (blend < 1.0) base = filteredDay(earthMap, uv, uvDx, uvDy);
+  if (blend <= 0.0) return base;
   vec3 detail = sampleCoherentEarthTile(tile, neighbors, local, localDx, localDy);
-  if (blend >= 1.0) return detail;
-  return mix(textureGrad(earthMap, uv, uvDx, uvDy).rgb, detail, blend);
+  return mix(base, detail, blend);
 }
 
 // The two NASA products are from different dates. Transfer only short-scale
@@ -119,8 +124,8 @@ vec3 sampleEarthDay(vec2 uv, vec2 uvDx, vec2 uvDy) {
 // sea ice and cloud locations from the global composite.
 vec3 terrainBand(sampler2D map, vec2 local, vec2 dx, vec2 dy) {
   vec2 texel = (local * 1800.0 + 4.0) / 1808.0;
-  vec3 fine = textureGrad(map, texel, dx, dy).rgb;
-  vec3 coarse = textureLod(map, texel, 1.85).rgb;
+  vec3 fine = filteredDay(map, texel, dx, dy);
+  vec3 coarse = textureLod(map, texel, 2.15).rgb;
   return clamp((fine - coarse) / (0.043 + coarse), vec3(-0.74), vec3(1.05));
 }
 

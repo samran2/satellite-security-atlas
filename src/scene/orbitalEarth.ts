@@ -48,6 +48,7 @@ const fragmentShader = /* glsl */ `
 varying vec2 screen;
 uniform sampler2D earthMap;
 uniform sampler2D cloudShape;
+uniform bool cloudDetailReady;
 uniform float darkAdaptation;
 uniform bool portrait;
 uniform sampler2D nightLights;
@@ -73,20 +74,17 @@ void main() {
   vec3 rayDx = dFdx(ray);
   vec3 rayDy = dFdy(ray);
   float edge = max(fwidth(clearance) * 0.5, 0.000001);
-  vec3 color;
-
-  if (approach > 0.0 && clearance > edge) {
-    float distance = approach - sqrt(clearance);
-    vec3 surface = origin + distance * ray;
-    color = earthSurface(surface, ray, distance, rayDx, rayDy);
-  } else {
+  vec3 color = vec3(0.0);
+  if (approach <= 0.0 || clearance <= edge) {
     vec3 space = portrait ? vec3(0.0) : drawCelestialBodies(vec3(0.0013, 0.0022, 0.0053), ray);
     color = approach > 0.0 ? atmosphericLimb(space, tangentPoint, tangentRadiusSquared, ray) : space;
-    if (approach > 0.0 && clearance > -edge) {
-      float distance = approach - sqrt(max(clearance, 0.0));
-      vec3 surface = normalize(origin + distance * ray);
-      color = mix(color, earthSurface(surface, ray, distance, rayDx, rayDy), smoothstep(-edge, edge, clearance));
-    }
+  }
+  if (approach > 0.0 && clearance > -edge) {
+    float distance = approach - sqrt(max(clearance, 0.0));
+    vec3 surface = origin + distance * ray;
+    if (clearance <= edge) surface = normalize(surface);
+    vec3 ground = earthSurface(surface, ray, distance, rayDx, rayDy);
+    color = mix(color, ground, smoothstep(-edge, edge, clearance));
   }
 
   float lowerFade = mix(0.78, 1.0, smoothstep(-1.0, -0.55, screen.y));
@@ -148,7 +146,8 @@ export function createOrbitalEarth(
     ...terrain.uniforms,
     earthTileAnisotropy: { value: Math.min(8, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
-    cloudShape: { value: cloudRelief() },
+    cloudShape: { value: cloudRelief() as Texture },
+    cloudDetailReady: { value: false },
     darkAdaptation: { value: 0 },
     portrait: { value: false },
     frameWindow: { value: new Vector4(0, 0, 1, 1) },
@@ -210,6 +209,7 @@ export function createOrbitalEarth(
   let refinementStarted = false
   let masksPending = 0
   let maskFailed = false
+  let cloudRequested = false
 
   function displayDayMap(map: Texture) {
     if (disposed) { map.dispose(); return }
@@ -246,6 +246,8 @@ export function createOrbitalEarth(
       mask.colorSpace = NoColorSpace
       mask.wrapS = RepeatWrapping
       mask.anisotropy = 2
+      if (sampler === uniforms.cloudShape) mask.wrapT = RepeatWrapping
+      sampler.value?.dispose()
       sampler.value = mask
       available.value = true
     } catch {
@@ -256,12 +258,20 @@ export function createOrbitalEarth(
     }
   }
 
+  function loadCloudDetail() {
+    // Reuse the procedural fallback's sampler to stay within WebGL 2's limit.
+    if (!refinementStarted || !terrainEnabled || cloudRequested || disposed) return
+    cloudRequested = true
+    void loadMask('cloud-detail.webp', uniforms.cloudShape, uniforms.cloudDetailReady)
+  }
+
   function refineAfterFirstFrame() {
     if (!ready || refinementStarted) return
     refinementStarted = true
     loadFullMap()
     void loadMask('earth-night-lights.webp', uniforms.nightLights, uniforms.nightLightsReady)
     void loadMask('earth-water-mask.webp', uniforms.waterMask, uniforms.waterMaskReady)
+    loadCloudDetail()
     invalidate()
   }
   document.addEventListener('visibilitychange', synchronizeClock)
@@ -332,6 +342,7 @@ export function createOrbitalEarth(
     },
     setDetailEnabled(enabled: boolean, native: boolean) {
       terrainEnabled = native
+      loadCloudDetail()
       if (!native) terrain.setEnabled(false)
       detail.setEnabled(enabled)
     },

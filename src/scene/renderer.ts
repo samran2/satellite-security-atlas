@@ -352,7 +352,7 @@ export class AtlasRenderer {
     const quality = this.cinema && this.state.quality !== 'light' ? 'high' : this.state.quality
     const wide = this.width >= 740
     const detail = quality === 'high' || (quality === 'auto' && wide)
-    const native = quality !== 'light' && (detail || window.devicePixelRatio >= 1.5)
+    const native = quality !== 'light'
     const capable = this.renderer.capabilities.maxTextureSize >= 4096
     this.earth.setDetailEnabled(capable && detail, capable && native)
     const shadows = quality === 'high' || (quality === 'auto' && this.width >= 600)

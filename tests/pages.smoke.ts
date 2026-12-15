@@ -153,12 +153,17 @@ test('Cinema follows Echo-01 on the orbit clock, hands off to the viewer and res
 test('Cinema respects reduced motion and Light quality on narrow displays', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const clouds: string[] = []
+  page.on('request', request => {
+    if (request.url().endsWith('/media/cloud-detail.webp')) clouds.push(request.url())
+  })
   await page.goto('?view=cinema&quality=light')
   const canvas = page.locator('.stage.cinema canvas')
   await expect(canvas).toHaveAttribute('data-earth-refinement', 'ready')
   await expect(canvas).toHaveAttribute('data-orbit-seconds', '0.000')
   await expect(canvas).toHaveAttribute('data-camera-motion', 'idle')
   await expect(canvas).toHaveAttribute('data-earth-detail-tiles', '0')
+  expect(clouds).toEqual([])
   expect(await canvas.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 })
   const save = page.getByRole('button', { name: 'Save frame', exact: true })
   await save.press('Enter')
@@ -222,6 +227,7 @@ test('English production build serves the 3D view and deep links at the Pages pa
   })
   const earthMap = page.waitForResponse(response => response.url().endsWith('/media/earth-blue-marble.webp'))
   const nightLights = page.waitForResponse(response => response.url().endsWith('/media/earth-night-lights.webp'))
+  const cloudDetail = page.waitForResponse('**/media/cloud-detail.webp')
   const waterMask = page.waitForResponse('**/media/earth-water-mask.webp')
   await page.goto('./')
   const landing = new URL(page.url())
@@ -253,6 +259,10 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(lights.url()).toBe(new URL('media/earth-night-lights.webp', landing).href)
   expect(lights.headers()['content-type']).toMatch(/^image\/webp\b/)
   expect(await lights.finished()).toBeNull()
+  const clouds = await cloudDetail
+  expect(clouds.ok()).toBe(true)
+  expect(clouds.headers()['content-type']).toMatch(/^image\/webp\b/)
+  expect(clouds.url()).toBe(new URL('media/cloud-detail.webp', landing).href)
   const water = await waterMask
   expect(water.ok()).toBe(true)
   expect(water.url()).toBe(new URL('media/earth-water-mask.webp', landing).href)
@@ -277,6 +287,23 @@ test('English production build serves the 3D view and deep links at the Pages pa
   expect(new URL(chunk.url()).pathname).toMatch(/^\/satellite-security-atlas\/assets\//)
   await expect(stage.getByRole('button', { name: 'Select Command receiver in 3D', exact: true })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('missing cloud detail keeps the cloud mosaic and orbital camera available', async ({ page }) => {
+  await page.setViewportSize({ width: 470, height: 360 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/media/cloud-detail.webp', route => route.fulfill({ status: 404 }))
+  const missing = page.waitForResponse('**/media/cloud-detail.webp')
+  await page.goto('?quality=ultra')
+  expect((await missing).status()).toBe(404)
+  const canvas = page.locator('.stage canvas')
+  await expect(canvas).toHaveAttribute('data-earth-refinement', 'degraded')
+  await expect(canvas).toHaveAttribute('data-earth-state', 'ready')
+  await expect(canvas).toHaveAttribute('data-earth-detail-tiles', /^[1-4]$/)
+  const frames = () => canvas.evaluate(surface => Number(surface.dataset.frameCount))
+  const before = await frames()
+  await canvas.press('ArrowDown')
+  await expect.poll(frames).toBeGreaterThan(before)
 })
 
 test('the Pages day map and sky clock work when the night mask is missing', async ({ page }) => {
