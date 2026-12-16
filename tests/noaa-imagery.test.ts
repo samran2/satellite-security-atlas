@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { swathWeights } from '../src/scene/observationCoverage.ts'
 import { hasEarthCoverage, observationTimes, observationUrl, previousUtcDay, refreshMs, scanCandidates } from '../src/scene/noaaImagery.ts'
 
 const clock = Date.parse('2026-01-01T00:08:00Z')
@@ -28,7 +29,7 @@ test('GOES scan candidates respect published intervals, outages and year boundar
   const prior = '2025-12-31T23:20:00Z'
   const latest = '2025-12-31T23:50:00Z'
   assert.equal(refreshMs, 600000)
-  assert.deepEqual(scanCandidates('2025-12-31/' + latest + '/PT10M', clock), [latest, '2025-12-31T23:40:00Z'])
+  assert.deepEqual(scanCandidates('2025-12-31/' + latest + '/PT10M', clock), [latest, '2025-12-31T23:40:00Z', '2025-12-31T23:30:00Z', prior])
   assert.deepEqual(scanCandidates([latest, prior, latest, '2026-01-01T00:20:00Z', 'junk'].join(','), clock), [latest, prior])
   assert.deepEqual(scanCandidates('2025-12-30/2025-12-30T23:40:00Z/PT10M', clock), [])
 })
@@ -40,4 +41,32 @@ test('rejects black and transparent placeholders while accepting a partly covere
   assert.equal(hasEarthCoverage(full), false)
   full.fill(110, 0, 40)
   assert.equal(hasEarthCoverage(full), true)
+})
+
+test('scan edges fade inward across the date line and preserve the interior and opposite pole', () => {
+  const width = 32
+  const pixels = new Uint8ClampedArray(width * 16 * 4).fill(210)
+  pixels.fill(0, 0, 4)
+  const weights = swathWeights(pixels, width, 16)
+  assert.equal(weights[0], 0)
+  assert.equal(weights[1], 0)
+  assert.equal(weights[width - 1], 0)
+  for (let i = 2; i < 10; i++) {
+    assert.equal(weights[i], weights[width - i])
+    assert.equal(weights[i], weights[width * i])
+    assert.ok(weights[i] > weights[i - 1])
+  }
+  assert.equal(weights[10], 255)
+  assert.equal(weights[width * 15], 255)
+})
+
+test('GOES backfill respects real gaps and the start of short scan intervals', () => {
+  const stamps = scanCandidates('2025-12-31T23:00:00Z,2025-12-31T23:40:00Z/2025-12-31T23:50:00Z/PT10M', clock)
+  assert.deepEqual(stamps, ['2025-12-31T23:50:00Z', '2025-12-31T23:40:00Z', '2025-12-31T23:00:00Z'])
+})
+
+test('isolated dark water does not open a window onto archived clouds', () => {
+  const pixels = new Uint8ClampedArray(32 * 16 * 4).fill(210)
+  pixels.fill(0, 256, 260)
+  assert.ok(swathWeights(pixels, 32, 16).every(v => v === 255))
 })

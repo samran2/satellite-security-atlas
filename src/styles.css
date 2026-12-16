@@ -87,7 +87,7 @@ kbd { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding
 }
 body:has(.stage.cinema) { overflow: hidden; }
 .app-shell:has(.stage.cinema) > :is(header,.skip-link), .workbench:has(.stage.cinema) > :not(.stage),
-.stage.cinema > :not(.scene-host,.sky,.cinema-controls), .stage.cinema .scene-host > :not(canvas) { display: none; }
+.stage.cinema > :not(.scene-host,.sky,.cinema-controls,.earth-comparison), .stage.cinema .scene-host > :not(canvas) { display: none; }
 .stage.cinema { position: fixed; inset: 0; z-index: 10; height: 100dvh; min-height: 0; }
 .stage.cinema canvas:focus { outline: none; }
 .cinema-controls {

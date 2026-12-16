@@ -24,3 +24,26 @@
 .stage.cinema .stage-footnote .stage-key,.stage.cinema .footnote-actions > :not(.earth-settings) { display:none }
 .stage.cinema:has(.cinema-controls .cinema-subject:disabled) .earth-settings { display:none }
 .stage.cinema .earth-trigger { padding:8px 11px; background:#0b141fd9; border-radius:20px; border:1px solid #ffffff36 }
+
+.earth-trigger[data-delayed=true], .observation-times dd[data-stale=true] { color:#ffd497 }
+.stage.cinema > .earth-comparison { display:block; position:absolute; inset:0; pointer-events:none; overflow:hidden }
+.stage.cinema:has(.cinema-controls .cinema-subject:disabled) > .earth-comparison { display:none }
+.earth-comparison .compare-mode {
+  pointer-events:auto; position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left));
+  display:flex; align-items:center; gap:7px; padding:8px 13px; border:1px solid #ffffff36; color:#e4f2fc;
+  background:#0b141fd9; border-radius:20px; font-size:12px; z-index:2; min-height:36px
+}
+.earth-comparison .compare-mode:is(:hover,[aria-pressed=true]) { border-color:#92eadd; color:#92eadd }
+.comparison-line { position:absolute; top:0; bottom:0; width:1px; background:linear-gradient(transparent, #defff2de 10%, #defff2de 90%, transparent) }
+.stage.cinema:has(.earth-comparison) > .cinema-controls { z-index:1 }
+.stage.cinema:has(.earth-comparison) > .stage-footnote { z-index:2 }
+.comparison-line span { position:absolute; top:50%; transform:translate(-50%,-50%); display:grid; place-items:center;
+  width:40px; height:40px; border:1px solid #d6fff5; border-radius:50%; color:#122231; background:#a3f2e3; box-shadow:0 3px 14px #0006 }
+.comparison-labels { position:absolute; inset:auto max(14px,env(safe-area-inset-right)) max(99px,calc(env(safe-area-inset-bottom) + 72px)) max(14px,env(safe-area-inset-left)); display:flex; justify-content:space-between }
+.comparison-labels span { font:12px var(--mono); color:#f0f8ff; background:#07111dde; border-radius:7px; padding:6px 9px }
+.comparison-handle { position:absolute; width:calc(100% + 44px); max-width:none; height:44px; margin:0; top:calc(50% - 22px); left:-22px;
+  opacity:0; appearance:none; padding:0; border:0; pointer-events:auto; cursor:ew-resize; touch-action:none }
+.comparison-handle::-webkit-slider-thumb { appearance:none; width:44px; height:44px }
+.comparison-handle::-moz-range-thumb { width:44px; height:44px; border:none }
+.earth-comparison:has(input:focus-visible) .comparison-line span { outline:3px solid white; outline-offset:4px }
+@media (max-height:430px) { .comparison-labels { bottom:16px } }

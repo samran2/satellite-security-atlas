@@ -1,5 +1,5 @@
 import {
-  Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4,
+  DataTexture, LinearFilter, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4,
 } from 'three'
 import type { PerspectiveCamera, Scene } from 'three'
 import { celestialDiscShader } from './celestialDiscShader.ts'
@@ -7,6 +7,7 @@ import { createCelestialProjection } from './celestialProjection.ts'
 import { cloudRelief } from './cloudRelief.ts'
 import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from './circularOrbit.ts'
 import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
+import { maskHeight, maskWidth, scanCoverage } from './observationCoverage.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
 import { createEarthDetailTiles, createEarthTerrainTiles } from './earthDetailTiles.ts'
 import { eclipseAdaptation } from './earthshine.ts'
@@ -136,11 +137,30 @@ export function createOrbitalEarth(
   const terrain = createEarthTerrainTiles(invalidate)
   let terrainEnabled = false
   let detailEnabled = false
-  const observations = Array<Texture<ImageBitmap> | null>(8).fill(null)
+  const observations = Array<Texture | null>(8).fill(null)
+  let coverage: DataTexture | null = null
+  function updateCoverage(slot: number, image: ImageBitmap) {
+    const mask = scanCoverage(image)
+    if (!coverage) {
+      coverage = new DataTexture(new Uint8Array(maskWidth * maskHeight * 4), maskWidth, maskHeight)
+      coverage.wrapS = RepeatWrapping
+      coverage.magFilter = coverage.minFilter = LinearFilter
+      observations[4] = coverage
+    }
+    const packed = coverage.image.data!
+    for (let i = 0; i < mask.length; i++) packed[i * 4 + slot] = mask[i]
+    coverage.needsUpdate = true
+  }
+  function releaseAllObservations() {
+    for (let i = 0; i < 4; i++) releaseObservation(i)
+    coverage?.dispose()
+    coverage = observations[4] = null
+  }
   const haveObservation = new Vector4(0, 0, 0, 0)
   function releaseObservation(slot: number) {
     observations[slot]?.dispose()
-    observations[slot]?.image.close()
+    const texture = observations[slot]
+    if (texture) (texture.image as ImageBitmap).close()
     observations[slot] = null
     haveObservation.setComponent(slot, 0)
   }
@@ -155,6 +175,7 @@ export function createOrbitalEarth(
     // NOAA and the archived 8K mosaic share the same texture slots.
     earthDayTiles: { value: detail.uniforms.earthDayTiles.value },
     observations: { value: haveObservation },
+    comparisonEdge: { value: -1 },
     ...terrain.uniforms,
     earthTileAnisotropy: { value: Math.min(8, Math.max(1, options.maxAnisotropy ?? 1)) },
     earthMap: { value: null as Texture | null },
@@ -352,7 +373,12 @@ export function createOrbitalEarth(
       playing = next
       synchronizeClock()
     },
+    setComparison(fraction: number) {
+      uniforms.comparisonEdge.value = fraction * 2 - 1
+      invalidate()
+    },
     setObservation(slot: number, image: ImageBitmap | null) {
+      if (image) updateCoverage(slot, image)
       // Retire the partial mosaic only after the completed day replaces it.
       if (!image && slot === 3 && haveObservation.x) {
         releaseObservation(slot)
@@ -376,7 +402,7 @@ export function createOrbitalEarth(
         haveObservation.setComponent(slot, 1)
         uniforms.earthDayTiles.value = observations
       } else {
-        for (let i = 0; i < 4; i++) releaseObservation(i)
+        releaseAllObservations()
         uniforms.earthDayTiles.value = detail.uniforms.earthDayTiles.value
         detail.setEnabled(detailEnabled)
       }
@@ -472,7 +498,7 @@ export function createOrbitalEarth(
       document.removeEventListener('visibilitychange', synchronizeClock)
       archive?.dispose()
       stars?.dispose()
-      for (let i = 0; i < 4; i++) releaseObservation(i)
+      releaseAllObservations()
       detail.dispose()
       terrain.dispose()
       mesh.removeFromParent()

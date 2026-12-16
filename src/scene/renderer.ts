@@ -129,6 +129,13 @@ export class AtlasRenderer {
     return this.width < 680 || this.state.quality === 'light' ? 2048 : 4096
   }
 
+  private comparison = 0
+
+  setComparison(fraction: number) {
+    this.comparison = fraction
+    if (!this.capturing && !this.stopped) this.earth.setComparison(fraction)
+  }
+
   setObservation(slot: number, image: ImageBitmap | null) {
     if (this.stopped || this.contextLost || this.capturing) throw Error('Scene unavailable')
     this.earth.setObservation(slot, image)
@@ -148,6 +155,8 @@ export class AtlasRenderer {
   async saveFrame(size: 8 | 16, signal: AbortSignal, progress: (value: number) => void) {
     if (this.capturing || !this.cinema || !this.earth.ready) throw new Error('Frame unavailable')
     this.capturing = true
+    // A PNG is a clean frame of the selected source, without the UI divider.
+    this.earth.setComparison(0)
     this.earth.setPlaying(false)
     this.controls.enabled = false
     try {
@@ -176,6 +185,7 @@ export class AtlasRenderer {
     } finally {
       this.capturing = false
       if (!this.stopped && !this.contextLost) {
+        this.earth.setComparison(this.comparison)
         this.controls.enabled = true
         this.resize()
         this.earth.setPlaying(this.playing)

@@ -25,9 +25,15 @@ export function scanCandidates(domain: string, now: number) {
     const last = Date.parse(end || start)
     if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last > now || now - last >= 86_400_000) continue
     values.add(last)
-    if (interval === 'PT10M' && last - refreshMs >= first) values.add(last - refreshMs)
+    if (interval === 'PT10M') {
+      for (let n = 1; n < 4; n++) {
+        const scan = last - n * refreshMs
+        if (scan < first || now - scan >= 86_400_000) break
+        values.add(scan)
+      }
+    }
   }
-  return [...values].sort((a, b) => b - a).slice(0, 2).map(time => new Date(time).toISOString().replace('.000Z', 'Z'))
+  return [...values].sort((a, b) => b - a).slice(0, 4).map(time => new Date(time).toISOString().replace('.000Z', 'Z'))
 }
 
 export async function observationTimes(source: Source, now: number, signal: AbortSignal) {
@@ -70,7 +76,7 @@ export function hasEarthCoverage(pixels: Uint8ClampedArray, partial = false) {
 class MissingCoverage extends Error {}
 
 async function fetchObservation(source: Source, stamp: string, width: number, signal: AbortSignal) {
-  const result = await fetch(observationUrl(source, stamp, width), { ...options, signal, cache: source === sources[3] ? 'no-cache' : 'default' })
+  const result = await fetch(observationUrl(source, stamp, width), { ...options, signal, cache: source === sources[0] ? 'default' : 'no-cache' })
   if (!result.ok || result.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') {
     throw Error('NOAA image unavailable')
   }
@@ -95,7 +101,8 @@ async function fetchObservation(source: Source, stamp: string, width: number, si
 }
 
 // GIBS may list a new scan before the image is populated. Retry only an
-// empty product, not an HTTP error, and never replace a newer valid scan.
+// empty product, not an HTTP error. Cap backfill at four published times
+// and revalidate a previously blank frame on the next scheduled check.
 export async function nextObservation(source: Source, now: number, previous: string | undefined, width: number, signal: AbortSignal) {
   const candidates = await observationTimes(source, now, signal)
   for (const stamp of candidates) {
