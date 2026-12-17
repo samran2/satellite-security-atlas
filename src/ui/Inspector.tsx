@@ -18,6 +18,7 @@ export interface AtlasActions {
   selectControl: (id: string) => void
   back: () => void
   showMatrix: (id?: string) => void
+  mitigate?: (scenarioId: string) => void
   showAtlas: (id?: string, controlId?: string) => void
   assess?: (id: string) => void
   risk?: (id: string) => void
@@ -104,6 +105,7 @@ export function ThreatContent({ mission, scenario, actions, assetId }: { mission
     })}</div></section>
     {(!orbital || mappings.length > 0) && <section className="content-block"><h3>{t("Lähdesovitukset")}</h3>{!orbital && !mappings.some(item => item.state === 'Tarkistettu' && mission.references.some(ref => ref.id === item.referenceId && ref.kind === 'Tekniikka')) && <p className="muted">{t("Ei vielä sidottua tekniikkaa.")}</p>}
       <SourceNotes mission={mission} scenarioId={scenario.id} /></section>}
+    {actions.mitigate && <button className="button primary" type="button" onClick={() => actions.mitigate?.(scenario.id)}><Shield size={15}/>{say('View mitigations', 'Näytä mitigointi')}</button>}
     {actions.risk && <button className="button" type="button" onClick={() => actions.risk?.(scenario.id)}>{t("Arvioi riski")}</button>}
   </div>
 }

@@ -30,6 +30,12 @@ Choose **Inspect** to read the coordinates and modelled solar elevation at the c
 
 [Compare Earth imagery](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=en) by choosing **Earth → NOAA · GOES + VIIRS**. Close settings and select **Compare**. Drag the divider or use the arrow keys to see the archived 4K base on the left and observations on the right, with the same camera and lighting. **Done** restores the full observation view. PNG exports omit the divider. Coverage fades into the underlying image at scan edges. When a GOES product is empty, the demo checks up to four published scans and flags images older than an hour. [Full image credits](public/kolmannen-osapuolen-lisenssit.txt)
 
+## Mitigations
+
+Open [Matrix → Mitigations](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=en). Choose one of 14 mission scenarios to review a proposed first decision, linked controls, responsible roles, acceptance criteria and a recovery decision. Check the residual risk before resuming. Use **Assess** to record evidence or **Assess risk** to revisit the risk rating. Reading a plan never changes an assessment. Only verified controls count towards the total, excluding controls marked not applicable.
+
+These plans are local exercise guidance. The source notes distinguish reviewed scenario mappings from drafts. Custom missions use their own observations, controls and acceptance criteria. [Example for a ground station handover](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&tilanne=handover-gap&lang=en)
+
 ## Would you send the next command?
 
 [Begin The Last Command](https://samran2.github.io/satellite-security-atlas/?story=H2&lang=en). Frost Valley and Echo-01 report different key identifiers after a planned change. Compare the event and receipt times, locate the source in 3D and decide whether the next command should go ahead. The story clock follows the selected UTC observation. Playback stops for your decision.

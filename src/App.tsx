@@ -245,6 +245,7 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
       navigate({ assetId, controlId: id, scenarioId, view: route.assetId === assetId ? route.view : preferredView(mission, assetId), layer: 'controls', card: true })
     },
     back: () => { if (depth.current) history.back(); else navigate({ card: true, assetId: undefined, scenarioId: undefined, controlId: undefined, view: 'exterior', layer: 'structure' }) },
+    mitigate: scenarioId => navigate({ section: 'matrix', matrixMode: 'mitigations', scenarioId, controlId: undefined, filter: 'all' }),
     showMatrix: id => navigate({ section: 'matrix', controlId: id ?? route.controlId, matrixMode: 'controls', filter: 'all' }),
     showAtlas: (id, controlId) => {
       const linked = controlId ? controlAssets(mission, controlId) : []

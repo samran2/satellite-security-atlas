@@ -10,7 +10,7 @@ export type StationId = typeof stationIds[number]
 export type StationPart = typeof stationParts[number]
 export const views = ['overview', 'exterior', 'cutaway', 'close', 'explode'] as const
 export const layers = ['structure', 'links', 'threats', 'controls'] as const
-export const matrixModes = ['controls', 'techniques'] as const
+export const matrixModes = ['controls', 'techniques', 'mitigations'] as const
 export const frameworks = ['SPARTA', 'MITRE ATT&CK', 'ESA SPACE-SHIELD'] as const
 export const matrixFilters = ['all', 'gap', 'verified', 'not-evaluated'] as const
 
@@ -91,7 +91,7 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
   if (storyId && !story) missing.push(storyId)
   if (story) return { route: { ...base, section: 'exercises', exerciseId: storyId, story: true }, missing }
   const screen = query.get('view')
-  const section = screen === 'stations' || screen === 'library' ? screen : option(sections, query.get('nakymä'), base.section)
+  const section = screen === 'stations' || screen === 'library' || screen === 'matrix' ? screen : option(sections, query.get('nakymä'), base.section)
   const assessmentView = query.get('arviointi')
   const worklogRisk = section === 'worklog' && (assessmentView === 'risk' || (!assessmentView && Boolean(scenarioId && !controlId)))
   const incident = mission.scenarios.find(scenario => scenario.id === scenarioId || (!scenarioId && controlId && scenario.controlIds.includes(controlId)))
@@ -105,7 +105,7 @@ export function parseRoute(url: URL, missions: Mission[]): { route: Route; missi
       ...base, assetId, view: option(views, query.get('kuva'), view),
       section, layer: option(layers, query.get('kerros'), controlId ? 'controls' : scenarioId ? 'threats' : base.layer),
       scenarioId, controlId, worklogRisk, exerciseId: readId('harjoitus', mission.exercises),
-      matrixMode: option(matrixModes, query.get('matriisi'), base.matrixMode), framework: option(frameworks, query.get('kehys'), base.framework),
+      matrixMode: option(matrixModes, query.get('matriisi') ?? (screen === 'matrix' ? query.get('mode') : null), base.matrixMode), framework: option(frameworks, query.get('kehys'), base.framework),
       filter: option(matrixFilters, query.get('suodatin'), base.filter),
       explosion: rawExplosion && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : base.explosion,
       card: query.get('kortti') !== '0',

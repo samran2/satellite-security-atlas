@@ -30,6 +30,12 @@ Julkiset ratatiedot säilyvät laitteen välimuistissa. Uutta aineistoa haetaan 
 
 [Avaa maapallo](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=fi) ja valitse **Maan asetukset → NOAA · GOES + VIIRS**. Sulje asetukset ja paina **Vertaa**. Vedä jakajaa tai käytä nuolinäppäimiä. Vasemmalla näkyy 4K-arkistokuva ja oikealla päivittyvä havaintokuva. Kamera ja valaistus ovat molemmille yhteiset. **Valmis** palauttaa koko havaintonäkymän. PNG-tallenteessa ei näy jakajaa. Havaintojen reunat sulautuvat pohjakuvaan. Jos GOES-kuva on tyhjä, demo tarkistaa enintään neljä julkaistua havaintoa. Asetukset ilmoittavat yli tunnin ikäisestä GOES-kuvasta. [Kuvien tekijät ja lisenssit](public/kolmannen-osapuolen-lisenssit.txt)
 
+## Mitigointi
+
+Avaa [Matriisi → Mitigointi](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=fi). Valitse yksi 14 riskitilanteesta. Tarkastele ensipäätöstä, suojauksia, vastuurooleja ja hyväksymisehtoja. Arvioi palautumisen ehdot ja jäännösriski. **Arvioi** avaa näytön kirjaamisen ja **Arvioi riski** riskinarvioinnin. Ohjeen lukeminen ei muuta arviointeja. Laskuri näyttää todennettujen suojausten määrän soveltuvista suojauksista.
+
+Ohjeet on laadittu tätä harjoitusta varten. Lähdemerkinnät erottavat tarkistetut sovitukset luonnoksista. Tuoduissa missioissa käytetään niiden omia havaintoja, suojauksia ja hyväksymisehtoja. [Esimerkki maa-aseman vastuunvaihdosta](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&tilanne=handover-gap&lang=fi)
+
 ## Lähettäisitkö seuraavan komennon?
 
 [Aloita Viimeinen komento](https://samran2.github.io/satellite-security-atlas/?story=H2&lang=fi). Frost Valley ja Echo-01 ilmoittavat eri avaintunnisteet suunnitellun vaihdon jälkeen. Vertaa tapahtuma- ja vastaanottoaikoja, paikanna lähde 3D-mallissa ja tee päätös. Tarinan kello seuraa valitun havainnon UTC-aikaa. Toisto pysähtyy päätöstä varten.

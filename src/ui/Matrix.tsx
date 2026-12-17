@@ -1,3 +1,5 @@
+import { say } from '../data/stories.ts'
+import { Mitigations } from './Mitigations.tsx'
 import { t } from '../i18n.ts'
 import { ArrowLeft, ArrowUpRight, Crosshair, Grid3X3, Info, SlidersHorizontal, X } from 'lucide-react'
 import { demoMission } from '../data/mission.ts'
@@ -22,6 +24,8 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
   mission: Mission; route: Route; navigate: (next: Partial<Route>, replace?: boolean) => void;
   actions: AtlasActions; statusFor: (id: string) => Status; detail?: (id: string) => React.ReactNode; coverage?: React.ReactNode;
 }) {
+  const mitigating = route.matrixMode === 'mitigations'
+  const mitigationLabel = say('Mitigations', 'Mitigointi')
   const segments = [...new Set(mission.controls.map(control => control.segment))]
   const control = mission.controls.find(item => item.id === route.controlId)
   const techniques = officialTechniques(mission, route.framework)
@@ -29,12 +33,13 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
   return <aside className="side-panel matrix-panel" aria-label={t("Mission matriisi")}>
     <div className="panel-top"><div className="panel-heading"><Grid3X3 size={18} /><span>{t("Mission matriisi")}</span></div><button type="button" className="icon-button" aria-label={t("Sulje matriisi")} onClick={() => navigate({ section: 'atlas' })}><X size={18} /></button></div>
     <div className="panel-scroll workspace-content">
-      <div className="workspace-heading"><h2>{t(route.matrixMode === 'controls' ? 'Suojausmatriisi' : 'Taktiikat ja tekniikat')}</h2><p>{route.matrixMode === 'controls' ? t('{areas} osa-aluetta · {controls} suojausta', { areas: segments.length, controls: mission.controls.length }) : t('Mission tarkistetut sovitukset')}</p></div>
+      <div className="workspace-heading"><h2>{mitigating ? mitigationLabel : t(route.matrixMode === 'controls' ? 'Suojausmatriisi' : 'Taktiikat ja tekniikat')}</h2><p>{mitigating ? say('Mission guidance for each risk scenario', 'Mission toimintaohjeet riskitilanteittain') : route.matrixMode === 'controls' ? t('{areas} osa-aluetta · {controls} suojausta', { areas: segments.length, controls: mission.controls.length }) : t('Mission tarkistetut sovitukset')}</p></div>
       <div className="segmented" role="group" aria-label={t("Matriisin tyyppi")}>
         <button type="button" aria-pressed={route.matrixMode === 'controls'} onClick={() => navigate({ matrixMode: 'controls' })}>{t("Suojaukset")}</button>
         <button type="button" aria-pressed={route.matrixMode === 'techniques'} onClick={() => navigate({ matrixMode: 'techniques' })}>{t("Taktiikat ja tekniikat")}</button>
+        <button type="button" aria-pressed={mitigating} onClick={() => navigate({ matrixMode: 'mitigations' })}>{mitigationLabel}</button>
       </div>
-      {route.matrixMode === 'controls' ? <>
+      {mitigating ? <Mitigations mission={mission} route={route} navigate={navigate} actions={actions} statusFor={statusFor}/> : route.matrixMode === 'controls' ? <>
         {control && <div className="matrix-selected"><span><strong className="mono">{control.id}</strong> {t(control.title)}</span><button type="button" className="text-button" onClick={() => actions.showAtlas(undefined, control.id)}><Crosshair size={15} />{t("Palaa valittuun 3D-kohteeseen")}</button></div>}
         <div className="filter-bar"><label><SlidersHorizontal size={15} /> <span className="sr-only">{t("Suojausten suodatin")}</span><select value={route.filter} onChange={event => navigate({ filter: event.target.value as MatrixFilter })}>{Object.entries(filters).map(([id, label]) => <option value={id} key={id}>{t(label)}</option>)}</select></label>
           {route.filter !== 'all' && <button className="text-button" type="button" onClick={() => navigate({ filter: 'all' })}>{t("Nollaa suodatin")}</button>}
@@ -55,7 +60,7 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
           const mapping = mission.mappings.find(item => item.referenceId === ref.id && item.state === 'Tarkistettu')
           const scenario = mission.scenarios.find(item => item.id === mapping?.scenarioId)
           return <div className="technique-cell" key={ref.id}><ReferenceLink reference={ref} /><strong>{ref.title}</strong><small>{t("Tarkistettu")} {ref.checked}{ref.version ? ` · v${ref.version}` : ''}</small>{scenario && <>
-            <small>{scenario.controlIds.join(' · ')}</small><button type="button" className="text-button" onClick={() => actions.selectScenario(scenario.id)}>{t("Näytä 3D:ssä")}<ArrowUpRight size={13} /></button>
+            <small>{scenario.controlIds.join(' · ')}</small><button type="button" className="text-button" onClick={() => navigate({ matrixMode: 'mitigations', scenarioId: scenario.id, controlId: undefined })}>{mitigationLabel}<ArrowUpRight size={13}/></button><button type="button" className="text-button" onClick={() => actions.selectScenario(scenario.id)}>{t("Näytä 3D:ssä")}<ArrowUpRight size={13} /></button>
           </>}</div>
         })}</td>)}</tr></tbody></table></div> : <div className="empty-message"><Info size={20} /><p>{t("Tähän lähdekehykseen ei ole vielä vahvistettu paikallisia tekniikkasovituksia.")}</p></div>}
       </>}
