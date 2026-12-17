@@ -7,6 +7,7 @@ import { createCelestialProjection } from './celestialProjection.ts'
 import { cloudRelief } from './cloudRelief.ts'
 import { EARTH_RADIUS_KM, ORBIT_MEAN_MOTION_RAD_PER_S, ORBIT_RADIUS_KM } from './circularOrbit.ts'
 import { earthAtmosphereShader } from './earthAtmosphereShader.ts'
+import { coverageAt, dominantSource, geographicPoint, globeNormal, projectGlobePoint } from './earthInspection.ts'
 import { maskHeight, maskWidth, scanCoverage } from './observationCoverage.ts'
 import { earthDetailShader } from './earthDetailShader.ts'
 import { createEarthDetailTiles, createEarthTerrainTiles } from './earthDetailTiles.ts'
@@ -352,6 +353,29 @@ export function createOrbitalEarth(
     get solarVisibility() { return celestial.solarVisibility },
     get darkAdaptation() { return uniforms.darkAdaptation.value },
     frameWindow: uniforms.frameWindow.value,
+    projectLocation(lat: number, lon: number, height: number) {
+      if (!ready || !uniforms.portrait.value) return null
+      const n = globeNormal(lat, lon, uniforms.greenwich.value)
+      const scale = 1 + height / EARTH_RADIUS_KM
+      return projectGlobePoint({ x: n.x * scale, y: n.y * scale, z: n.z * scale },
+        uniforms.origin.value, uniforms.forwardRay.value, uniforms.rightRay.value, uniforms.upRay.value,
+        uniforms.halfFrustum.value, uniforms.aspect.value)
+    },
+    inspectCentre() {
+      if (!ready || !uniforms.portrait.value) return null
+      const normal = uniforms.origin.value.clone().normalize()
+      const { lat, lon } = geographicPoint(normal, uniforms.greenwich.value)
+      const elevation = Math.asin(Math.max(-1, Math.min(1, normal.dot(uniforms.sunlight.value)))) * 180 / Math.PI
+      const mask = coverage?.image.data
+      const source = mask
+        ? dominantSource(lat, lon, coverageAt(lat, lon, mask, haveObservation.toArray()))
+        : { slot: 4, blended: false }
+      return { lat, lon, elevation, ...source }
+    },
+    locationPosition(lat: number, lon: number) {
+      const n = globeNormal(lat, lon, uniforms.greenwich.value)
+      return new Vector3(n.x, n.y, n.z).multiplyScalar(4.25)
+    },
     portraitPosition() {
       // Start slightly off the subsolar point so the limb retains its relief.
       const azimuth = solarRightAscension + Math.PI / 2 + 0.24

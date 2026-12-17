@@ -272,7 +272,7 @@ export function Viewport({ mission, route, stageRef, deviceTest, replay, openSky
             <span aria-hidden="true">{t(backgroundPlaying ? 'Tauota tausta' : 'Jatka taustaa')}</span>
           </button>}
           {!deviceTest && !storyClock && <button type="button" className="icon-button" title={t("Avaa opaste")} aria-label={t("Avaa opaste")} onClick={() => setHelp(true)}><CircleHelp size={16} /></button>}
-          {status === 'ready' && !deviceTest && !storyClock && !replay && <EarthSettings key={sceneSignature} engine={engine} stage={stageRef} cinema={immersive} />}
+          {status === 'ready' && !deviceTest && !storyClock && !replay && <EarthSettings key={sceneSignature} engine={engine} stage={stageRef} cinema={immersive} portrait={portrait} playing={backgroundPlaying} />}
           {status !== 'failed' && <label className="quality" title={t("Renderöinnin laatu")}><select aria-label={t("Renderöinnin laatu")} value={quality} onChange={event => setQuality(event.target.value as Quality)}><option value="auto">{t("Automaattinen")}</option><option value="light">{t("Kevyt")}</option><option value="high">Ultra HQ</option></select><ChevronDown size={12} /></label>}
         </div>
       </div>

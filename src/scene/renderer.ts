@@ -220,6 +220,32 @@ export class AtlasRenderer {
     this.resumeTracking()
   }
 
+  private earthOverlay?: () => void
+
+  watchEarth(update: () => void) {
+    this.earthOverlay = update
+    update()
+    return () => { if (this.earthOverlay === update) this.earthOverlay = undefined }
+  }
+
+  projectLocation(lat: number, lon: number, height: number) {
+    return this.earth.projectLocation(lat, lon, height)
+  }
+
+  inspectCentre() {
+    return this.portrait && !this.stopped && !this.contextLost ? this.earth.inspectCentre() : null
+  }
+
+  centreEarth(lat: number, lon: number) {
+    if (!this.portrait || this.capturing || this.stopped) return
+    // Clear residual drag velocity before jumping between distant regions.
+    this.controls.enableDamping = false
+    this.controls.update()
+    this.controls.enableDamping = true
+    this.setCamera(this.earth.locationPosition(lat, lon), new Vector3(), true)
+    this.invalidate()
+  }
+
   resumeTracking() {
     if (!this.cinema) return
     this.cinema.tracking = !this.portrait
@@ -557,6 +583,7 @@ export class AtlasRenderer {
       }
     }
     this.earth.update(t, this.camera, this.portrait)
+    if (this.portrait) this.earthOverlay?.()
     this.canvas.dataset.cameraSubject = this.portrait ? 'earth' : this.skyTarget ?? 'spacecraft'
     this.renderer.toneMappingExposure = this.interiorVisible() ? 1.19 : 1.19 * (1 + 6 * this.earth.darkAdaptation)
     if (this.earth.eventInfo && !this.framedReplay) {

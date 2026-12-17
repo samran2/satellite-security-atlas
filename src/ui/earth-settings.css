@@ -28,8 +28,9 @@
 .earth-trigger[data-delayed=true], .observation-times dd[data-stale=true] { color:#ffd497 }
 .stage.cinema > .earth-comparison { display:block; position:absolute; inset:0; pointer-events:none; overflow:hidden }
 .stage.cinema:has(.cinema-controls .cinema-subject:disabled) > .earth-comparison { display:none }
+.earth-tools { position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left)); display:flex; gap:6px; z-index:3 }
 .earth-comparison .compare-mode {
-  pointer-events:auto; position:absolute; top:max(14px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left));
+  pointer-events:auto;
   display:flex; align-items:center; gap:7px; padding:8px 13px; border:1px solid #ffffff36; color:#e4f2fc;
   background:#0b141fd9; border-radius:20px; font-size:12px; z-index:2; min-height:36px
 }
@@ -47,3 +48,44 @@
 .comparison-handle::-moz-range-thumb { width:44px; height:44px; border:none }
 .earth-comparison:has(input:focus-visible) .comparison-line span { outline:3px solid white; outline-offset:4px }
 @media (max-height:430px) { .comparison-labels { bottom:16px } }
+
+.earth-comparison .earth-readout {
+  position:absolute; pointer-events:auto; z-index:2; left:max(14px,env(safe-area-inset-left)); top:calc(max(14px,env(safe-area-inset-top)) + 46px);
+  width:min(298px,calc(100% - 28px)); padding:14px; border:1px solid #ffffff30; border-radius:15px; color:#bcd1dd;
+  background:#08111ded; backdrop-filter:blur(14px); font:12px/1.6 var(--mono); text-align:left; box-shadow:0 6px 26px #0004
+}
+.readout-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; gap:4px; flex-wrap:wrap }
+.readout-title strong,.iceye-fix strong { font-weight:500; color:#acfae5 }
+.readout-title span { font-size:11px; color:#e4ecfc }
+.readout-actions { display:flex; gap:5px; margin-top:9px }
+.readout-actions :is(select,button) { flex:1; min-width:0; border-radius:8px; padding:7px 4px; background:#162533; color:#e6f4ff; border:1px solid #465868; font:500 12px/1.5 system-ui; cursor:pointer }
+.readout-actions button:hover,.readout-actions select:hover { border-color:#9ef9df }
+.iceye-card .readout-actions button { flex:none; width:36px; display:grid; place-items:center }
+.iceye-card .readout-actions select { padding-inline:9px }
+.iceye-fix { margin-top:10px; font-size:11px }
+.iceye-sources { margin-top:10px; font:11px/1.5 system-ui }
+.iceye-sources a { color:#b1e6fa; text-underline-offset:3px }
+.earth-sight { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:2px solid #fff; box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0008; width:22px; height:22px; border-radius:50% }
+.earth-sight:before { content:""; position:absolute; inset:50% auto auto 50%; width:4px; height:4px; transform:translate(-50%,-50%); background:white; box-shadow:0 0 2px #000; border-radius:50% }
+.earth-comparison .iceye-dot { position:absolute; transform:translate(-50%,-50%); padding:0; margin:0; width:22px; height:22px; pointer-events:auto; cursor:pointer; background:none; border:0 }
+.iceye-dot:before { content:""; position:absolute; inset:7px; background:#65ffdc; border:1px solid #052c33; box-shadow:0 0 0 1px #edfffa96,0 0 6px #042734; border-radius:50% }
+.iceye-dot:hover:before,.iceye-dot[aria-pressed=true]:before { inset:5px; background:#ffe194; box-shadow:0 0 0 3px #101f30bb }
+.iceye-dot[aria-pressed=true] { z-index:1 }
+.iceye-dot span { position:absolute; top:24px; left:50%; transform:translateX(-50%); white-space:nowrap; padding:4px 7px; border-radius:6px; background:#04101ee8; color:#ffe194; font:11px var(--mono); pointer-events:none }
+@media(max-width:500px) {
+  .earth-tools .compare-mode span { display:none }
+  .earth-tools .compare-mode { padding-inline:9px; gap:5px }
+  .earth-comparison .earth-readout { padding:11px; font-size:11px }
+}
+@media(max-width:360px) {
+  .earth-tools { left:6px; gap:4px }
+  .earth-tools .compare-mode { padding-inline:7px }
+}
+@media(max-height:500px) {
+  .earth-comparison .earth-readout { top:54px; padding:9px; width:245px; max-height:calc(100% - 141px); overflow:auto; font-size:10px }
+  .readout-title span,.iceye-sources { font-size:10px }
+}
+
+/* Keep playback accessible while the orbit clock is on screen. */
+.stage.cinema:has(.iceye-card) .cinema-controls[data-idle=true]:not(:has(:focus-visible)) { opacity:1; pointer-events:auto }
+.stage.cinema:has(.iceye-card) .scene-host canvas { cursor:grab }

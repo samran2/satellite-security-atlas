@@ -862,5 +862,46 @@ test('NOAA is opt-in, keeps source times separate and restores the archive', asy
   await panel.getByRole('button', { name: /Blue Marble/ }).click()
   await expect(canvas).toHaveAttribute('data-earth-imagery', 'archive')
   await expect(panel.locator('time')).toHaveCount(0)
-  await expect(page.locator('.earth-comparison')).toHaveCount(0)
+  // Switching to the archive removes NOAA comparison, while the independent
+  // Earth tools stay available even when no network imagery is selected.
+  await expect(page.locator('.comparison-handle, .comparison-line, .comparison-labels')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(compare).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'ICEYE', exact: true })).toBeVisible()
+})
+
+test('Earth inspector and ICEYE use local coordinates and explicit cached orbit data', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-12-01T13:00:00Z'))
+  let requests = 0
+  await page.route('https://celestrak.org/**', route => {
+    requests++
+    expect(route.request().url()).toBe('https://celestrak.org/NORAD/elements/gp.php?NAME=ICEYE&FORMAT=JSON')
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: [{
+        OBJECT_NAME: 'ICEYE-X987', OBJECT_ID: '2026-001A', NORAD_CAT_ID: 123456,
+        EPOCH: '2026-12-01T12:00:00.000000', MEAN_MOTION: 15.1, ECCENTRICITY: 0.001,
+        INCLINATION: 97.4, RA_OF_ASC_NODE: 43, ARG_OF_PERICENTER: 20, MEAN_ANOMALY: 113,
+        ELEMENT_SET_NO: 999, EPHEMERIS_TYPE: 0, BSTAR: 0.0001, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0,
+      }] })
+  })
+  await page.goto('?view=earth&lang=en')
+  await expect(page.locator('.stage canvas')).toHaveAttribute('data-earth-state', 'ready')
+  await page.getByRole('button', { name: 'Inspect', exact: true }).click()
+  await page.getByRole('button', { name: 'Finland' }).click()
+  await expect(page.locator('.readout-title')).toContainText('62.00°N · 25.00°E')
+  expect(requests).toBe(0)
+  const layer = page.getByRole('button', { name: 'ICEYE', exact: true })
+  await layer.click()
+  const list = page.getByRole('combobox', { name: 'Select an ICEYE satellite' })
+  await list.selectOption('123456')
+  await expect(page.locator('.iceye-dot[aria-pressed=true]')).toBeVisible()
+  await expect(page.locator('.iceye-fix')).toContainText('km')
+  await expect(page.locator('.iceye-card')).toContainText('Paused')
+  await layer.click()
+  await expect(list).toHaveCount(0)
+  await layer.click()
+  await expect(list.locator('option')).toHaveCount(2)
+  expect(requests).toBe(1)
 })

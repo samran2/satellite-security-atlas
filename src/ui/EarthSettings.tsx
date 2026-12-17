@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RefObject } from 'react'
-import { Check, ChevronsLeftRight, CloudSun, Columns2, Earth, Settings2, X } from 'lucide-react'
+import { Check, ChevronsLeftRight, CloudSun, Columns2, Earth, Scan, Satellite, Settings2, X } from 'lucide-react'
 import { language } from '../i18n.ts'
 import { nextObservation, refreshMs, sources } from '../scene/noaaImagery.ts'
 import type { AtlasRenderer } from '../scene/renderer.ts'
+import { EarthInspector } from './EarthInspector.tsx'
 import './earth-settings.css'
+
+const IceyeLayer = lazy(() => import('./IceyeLayer.tsx'))
 
 const label = (en: string, fi: string) => language === 'en' ? en : fi
 
-type Props = { engine: RefObject<AtlasRenderer | null>; stage: RefObject<HTMLElement | null>; cinema: boolean }
+type Props = { engine: RefObject<AtlasRenderer | null>; stage: RefObject<HTMLElement | null>; cinema: boolean; portrait: boolean; playing: boolean }
 
-export function EarthSettings({ engine, stage, cinema }: Props) {
+export function EarthSettings({ engine, stage, cinema, portrait, playing }: Props) {
+  const [tool, setTool] = useState<'inspect' | 'iceye' | null>(null)
+  useEffect(() => { if (!portrait) setTool(null) }, [portrait])
   const panel = useRef<HTMLDialogElement>(null)
   const [enabled, setEnabled] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -108,13 +113,31 @@ export function EarthSettings({ engine, stage, cinema }: Props) {
 
   const delayed = [1, 2].some(i => stamps[i] && checked - Date.parse(stamps[i]) > 3_600_000)
   return <div className="earth-settings">
-    {cinema && active && stage.current && createPortal(
+    {cinema && (active || portrait) && stage.current && createPortal(
       <div className="earth-comparison">
-        <button type="button" className="compare-mode" aria-pressed={comparing}
-          onClick={() => setSplit(comparing ? null : 50)}>
+        <div className="earth-tools">
+          {portrait && <>
+            <button type="button" className="compare-mode" aria-pressed={tool === 'iceye'}
+              title={label('ICEYE orbit estimates via CelesTrak', 'ICEYE-ratojen arviot CelesTrakista')}
+              onClick={() => { setSplit(null); setTool(tool === 'iceye' ? null : 'iceye') }}>
+              <Satellite size={16}/>ICEYE
+            </button>
+            <button type="button" className="compare-mode" aria-label={label('Inspect', 'Tutki')} aria-pressed={tool === 'inspect'}
+              onClick={() => { setSplit(null); setTool(tool === 'inspect' ? null : 'inspect') }}>
+              <Scan size={16}/><span>{label('Inspect', 'Tutki')}</span>
+            </button>
+          </>}
+          {active && <button type="button" className="compare-mode" aria-pressed={comparing}
+          aria-label={comparing ? label('Done', 'Valmis') : label('Compare', 'Vertaa')}
+          onClick={() => { setTool(null); setSplit(comparing ? null : 50) }}>
           {comparing ? <Check size={16}/> : <Columns2 size={16}/>}
-          {comparing ? label('Done', 'Valmis') : label('Compare', 'Vertaa')}
-        </button>
+          <span>{comparing ? label('Done', 'Valmis') : label('Compare', 'Vertaa')}</span>
+          </button>}
+        </div>
+        {portrait && tool === 'inspect' && <EarthInspector engine={engine} stamps={stamps}/>}
+        {portrait && tool === 'iceye' && <Suspense fallback={<div className="earth-readout">ICEYE…</div>}>
+          <IceyeLayer engine={engine} playing={playing}/>
+        </Suspense>}
         {comparing && <>
           <div className="comparison-line" style={{ left: split + '%' }} aria-hidden="true">
             <span><ChevronsLeftRight size={21}/></span>
