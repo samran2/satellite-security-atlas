@@ -1,32 +1,61 @@
 .matrix-panel .segmented { flex-wrap:wrap }
-.mitigations { margin:16px 0 24px; overflow-wrap:anywhere }
-.mitigation-choice { display:grid; gap:7px; color:var(--muted); font-size:12px; font-weight:550 }
-.mitigation-choice select { width:100%; min-width:0; max-width:100%; font-size:14px; padding:11px; border:1px solid #405065; color:var(--text); background:#121d2c; border-radius:9px; text-overflow:ellipsis }
-.mitigation-choice { grid-template-columns:minmax(0,1fr) }
-.mitigations h3,.mitigations h4,.mitigation-progress { display:flex; align-items:center; gap:8px }
-.mitigations h3 { font-size:15px; font-weight:600; letter-spacing:-.02em }
-.mitigation-decision { margin:12px 0 20px; padding:16px; border-radius:12px; border:1px solid #285354; background:#10262d }
-.mitigation-decision h3,.mitigation-body h4,.mitigation-progress span { color:var(--accent) }
-.mitigations p { margin:7px 0 0 }
-.mitigation-decision p:first-of-type { font-size:15px; color:#e7f6f7 }
-.mitigation-impact,.mitigation-action small { color:#a0b7cb; font:11px var(--mono) }
-.mitigation-impact { margin-top:14px }
-.mitigation-progress { justify-content:space-between; margin-bottom:10px; flex-wrap:wrap }
-.mitigation-progress span { font:12px var(--mono) }
-.mitigation-action { border:1px solid var(--line); background:#111b29; margin-bottom:7px; border-radius:10px }
-.mitigation-action[open] { border-color:#3e5567 }
-.mitigation-action summary { display:flex; align-items:center; gap:8px; padding:12px; cursor:pointer; flex-wrap:wrap }
-.mitigation-action summary::-webkit-details-marker { display:none }
-.mitigation-action summary:before { content:"›"; color:var(--accent); font-size:20px }
-.mitigation-action[open] summary:before { transform:rotate(90deg) }
-.mitigation-action summary > span:first-child { flex:1 1 158px; display:grid; gap:5px }
-.mitigation-action strong { font-size:14px; line-height:1.35; font-weight:550 }
-.mitigation-body { border-top:1px solid var(--line); padding:6px 15px 15px }
-.mitigations .mitigation-owner { font-size:12px; color:#d5e7f8 }
-.mitigation-body h4 { font-size:12px; margin:16px 0 0 }
-.mitigation-review h3 { margin-top:18px }
-.mitigations .button-row { margin-top:13px }
-.mitigations .source-fold { margin-top:18px }
+.matrix-panel[data-mode="mitigations"] .segmented { margin-top:0 }
+.mitigations { container-type:inline-size; overflow-wrap:anywhere }
+.mitigation-picker,.mitigation-progress,.mitigations h3 { display:flex; align-items:center; gap:8px }
+.mitigation-picker,.mitigation-progress { justify-content:space-between; flex-wrap:wrap }
+.mitigation-picker { color:#c1cedd; font-size:13px; font-weight:550; margin-bottom:4px }
+.mitigation-picker .text-button { min-height:36px }
+.mitigation-choice {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px;
+  position:relative; padding:11px 13px; background:var(--surface-2); border:1px solid #45576e;
+  border-radius:9px; font-size:16px; font-weight:580; letter-spacing:-.02em; line-height:1.35;
+}
+.mitigation-choice:hover { border-color:#7492ac }
+.mitigation-choice:focus-within { outline:2px solid var(--accent); outline-offset:3px }
+.mitigation-choice svg,.mitigation-chevron { color:var(--accent) }
+/* Keep the native picker and let the visible title wrap on narrow screens. */
+.mitigation-choice select { position:absolute; inset:0; width:100%; min-width:0; height:100%; opacity:0; cursor:pointer; font-size:16px }
+.mitigations h3 { margin:0; font-size:15px; font-weight:620; letter-spacing:-.02em }
+.mitigations p { margin:5px 0 0; font-size:14px; line-height:1.5; color:#d5dfeb }
+.mitigation-decision { display:grid; margin:14px 0 22px; background:#10232b; border:1px solid #264650; border-radius:12px }
+.mitigation-decision section { padding:14px 16px }
+.mitigation-decision section + section { border-top:1px solid #2b444e }
+.mitigation-decision h3 { color:var(--accent) }
+.mitigation-decision p { color:var(--text); font-size:15px }
+.mitigation-progress { margin-bottom:10px }
+.mitigation-progress span,.mitigations .mitigation-note { font-size:12px; color:#bdcadb }
+.mitigations .mitigation-note { margin:0 0 10px }
+.mitigation-list { display:grid; gap:7px }
+.mitigation-action { border-radius:10px; background:var(--surface-2); border:1px solid var(--line) }
+.mitigation-action > summary {
+  display:grid; grid-template-columns:16px minmax(0,1fr) auto; gap:6px 10px;
+  align-items:center; padding:12px; border-radius:inherit; list-style:none; cursor:pointer;
+}
+.mitigation-action > summary:hover { background:#1b2736 }
+.mitigation-action > summary::-webkit-details-marker { display:none }
+.mitigation-action:not([open]) .mitigation-chevron { transform:rotate(-90deg) }
+.mitigation-responsibility { display:grid; gap:4px }
+.mitigation-responsibility strong { font-size:14px; font-weight:570; line-height:1.35 }
+.mitigation-responsibility > span { color:#b5c3d6; font-size:12px; line-height:1.4 }
+.mitigation-body { border-top:1px solid var(--line); padding:0 15px 14px }
+.mitigation-body h4 { color:var(--accent); font-size:13px; margin:13px 0 0 }
+.mitigations .button-row { margin-top:14px }
+.mitigation-review { margin:22px 0 18px }
+.mitigation-review .button { margin-top:12px }
+.mitigations .source-fold,.matrix-panel .mission-coverage { margin:0 }
+.mitigations .mitigation-context > p { margin:0 0 10px }
+@container (min-width:600px) {
+  .mitigation-decision { grid-template-columns:1fr 1fr }
+  .mitigation-decision section + section { border-top:0; border-left:1px solid #2b444e }
+}
+@container (max-width:380px) {
+  .mitigation-action > summary { grid-template-columns:16px minmax(0,1fr); gap:6px 8px }
+  .mitigation-action .status-pill { grid-column:2; justify-self:start }
+  .mitigation-decision section { padding:12px 13px }
+}
+@media(max-width:900px){
+  .workspace-matrix .matrix-panel[data-mode="mitigations"] { grid-row:1 }
+}
 @media(max-width:500px){
   .matrix-panel .segmented { width:100%; display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:2px }
   .matrix-panel .segmented button { padding:5px 3px; font-size:11px; overflow-wrap:anywhere }

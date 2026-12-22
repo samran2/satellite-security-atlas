@@ -32,7 +32,13 @@ Choose **Inspect** to read the coordinates and modelled solar elevation at the c
 
 ## Mitigations
 
-Open [Matrix → Mitigations](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=en). Choose one of 14 mission scenarios to review a proposed first decision, linked controls, responsible roles, acceptance criteria and a recovery decision. Check the residual risk before resuming. Use **Assess** to record evidence or **Assess risk** to revisit the risk rating. Reading a plan never changes an assessment. Only verified controls count towards the total, excluding controls marked not applicable.
+Open [Matrix → Mitigations](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=en) and choose one of 14 risk scenarios.
+
+1. Read **Do this first** and **Before you resume** to see what to do now and when it is safe to continue the exercise.
+2. Under **Checks and owners**, find the person responsible for each control. Expand a row to see how to verify it. Use **Assess** to record evidence.
+3. Review **What risk remains?** and select **Assess risk** to update the rating.
+
+The counter shows how many applicable controls have been verified. Reading a plan leaves all assessments unchanged.
 
 These plans are local exercise guidance. The source notes distinguish reviewed scenario mappings from drafts. Custom missions use their own observations, controls and acceptance criteria. [Example for a ground station handover](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&tilanne=handover-gap&lang=en)
 

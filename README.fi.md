@@ -32,7 +32,13 @@ Julkiset ratatiedot säilyvät laitteen välimuistissa. Uutta aineistoa haetaan 
 
 ## Mitigointi
 
-Avaa [Matriisi → Mitigointi](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=fi). Valitse yksi 14 riskitilanteesta. Tarkastele ensipäätöstä, suojauksia, vastuurooleja ja hyväksymisehtoja. Arvioi palautumisen ehdot ja jäännösriski. **Arvioi** avaa näytön kirjaamisen ja **Arvioi riski** riskinarvioinnin. Ohjeen lukeminen ei muuta arviointeja. Laskuri näyttää todennettujen suojausten määrän soveltuvista suojauksista.
+Avaa [Matriisi → Mitigointi](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&lang=fi) ja valitse yksi 14 riskitilanteesta.
+
+1. Lue **Tee ensin** ja **Ennen kuin jatkat**. Näet heti, mitä tilanteessa tehdään ja millä ehdoilla harjoitusta voi jatkaa.
+2. Katso kohdasta **Tarkistukset ja vastuut**, kuka vastaa kustakin suojauksesta. Avaa rivi, niin näet, miten suojaus todennetaan. Kirjaa näyttö painikkeella **Arvioi**.
+3. Pohdi kysymystä **Mikä riski jää jäljelle?** ja päivitä arvio tarvittaessa painikkeella **Arvioi riski**.
+
+Laskuri kertoo, kuinka moni tilanteeseen soveltuvista suojauksista on todennettu. Ohjeen lukeminen ei muuta arviointeja.
 
 Ohjeet on laadittu tätä harjoitusta varten. Lähdemerkinnät erottavat tarkistetut sovitukset luonnoksista. Tuoduissa missioissa käytetään niiden omia havaintoja, suojauksia ja hyväksymisehtoja. [Esimerkki maa-aseman vastuunvaihdosta](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=mitigations&tilanne=handover-gap&lang=fi)
 

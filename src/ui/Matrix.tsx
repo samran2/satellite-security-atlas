@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { say } from '../data/stories.ts'
 import { Mitigations } from './Mitigations.tsx'
 import { t } from '../i18n.ts'
@@ -25,15 +26,23 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
   actions: AtlasActions; statusFor: (id: string) => Status; detail?: (id: string) => React.ReactNode; coverage?: React.ReactNode;
 }) {
   const mitigating = route.matrixMode === 'mitigations'
+  const content = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!mitigating) return
+    content.current?.scrollTo(0, 0)
+    if (matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0)
+  }, [mitigating])
   const mitigationLabel = say('Mitigations', 'Mitigointi')
   const segments = [...new Set(mission.controls.map(control => control.segment))]
   const control = mission.controls.find(item => item.id === route.controlId)
   const techniques = officialTechniques(mission, route.framework)
   const columns = [...new Set(techniques.flatMap(ref => ref.tactics ?? []))]
-  return <aside className="side-panel matrix-panel" aria-label={t("Mission matriisi")}>
+  return <aside className="side-panel matrix-panel" data-mode={route.matrixMode} aria-label={t("Mission matriisi")}>
     <div className="panel-top"><div className="panel-heading"><Grid3X3 size={18} /><span>{t("Mission matriisi")}</span></div><button type="button" className="icon-button" aria-label={t("Sulje matriisi")} onClick={() => navigate({ section: 'atlas' })}><X size={18} /></button></div>
-    <div className="panel-scroll workspace-content">
-      <div className="workspace-heading"><h2>{mitigating ? mitigationLabel : t(route.matrixMode === 'controls' ? 'Suojausmatriisi' : 'Taktiikat ja tekniikat')}</h2><p>{mitigating ? say('Mission guidance for each risk scenario', 'Mission toimintaohjeet riskitilanteittain') : route.matrixMode === 'controls' ? t('{areas} osa-aluetta · {controls} suojausta', { areas: segments.length, controls: mission.controls.length }) : t('Mission tarkistetut sovitukset')}</p></div>
+    <div ref={content} className="panel-scroll workspace-content">
+      {mitigating
+        ? <h2 className="sr-only">{mitigationLabel}</h2>
+        : <div className="workspace-heading"><h2>{t(route.matrixMode === 'controls' ? 'Suojausmatriisi' : 'Taktiikat ja tekniikat')}</h2><p>{route.matrixMode === 'controls' ? t('{areas} osa-aluetta · {controls} suojausta', { areas: segments.length, controls: mission.controls.length }) : t('Mission tarkistetut sovitukset')}</p></div>}
       <div className="segmented" role="group" aria-label={t("Matriisin tyyppi")}>
         <button type="button" aria-pressed={route.matrixMode === 'controls'} onClick={() => navigate({ matrixMode: 'controls' })}>{t("Suojaukset")}</button>
         <button type="button" aria-pressed={route.matrixMode === 'techniques'} onClick={() => navigate({ matrixMode: 'techniques' })}>{t("Taktiikat ja tekniikat")}</button>
@@ -65,7 +74,10 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
         })}</td>)}</tr></tbody></table></div> : <div className="empty-message"><Info size={20} /><p>{t("Tähän lähdekehykseen ei ole vielä vahvistettu paikallisia tekniikkasovituksia.")}</p></div>}
       </>}
       {control && route.matrixMode === 'controls' && <section className="matrix-detail" aria-label={t("Valittu suojaus")}><button type="button" className="text-button" onClick={() => navigate({ controlId: undefined, scenarioId: undefined })}><ArrowLeft size={14} />{t("Sulje valittu suojaus")}</button><ControlContent mission={mission} control={control} status={statusFor(control.id)} actions={actions} inMatrix details={detail?.(control.id)} /></section>}
-      {coverage}
+      {mitigating && coverage ? <details className="source-fold mission-coverage">
+        <summary>{say('All mission controls', 'Koko mission suojaustilanne')}</summary>
+        {coverage}
+      </details> : coverage}
     </div>
   </aside>
 }

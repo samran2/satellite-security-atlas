@@ -1,4 +1,4 @@
-import { ArrowUpRight, CheckCircle2, Crosshair, Flag, ShieldCheck } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronDown, ClipboardCheck, Crosshair, Flag } from 'lucide-react'
 import { language, t } from '../i18n.ts'
 import { say } from '../data/stories.ts'
 import { mitigationPlan } from '../data/mitigations.ts'
@@ -27,58 +27,79 @@ export function Mitigations({ mission, route, navigate, actions, statusFor }: Pr
   const controls = mission.controls.filter(c => scenario.controlIds.includes(c.id))
   const applicable = controls.filter(c => statusFor(c.id) !== 'Ei sovellu')
   const verified = applicable.filter(c => statusFor(c.id) === 'Todennettu')
-  const open = controls.find(c => c.id === route.controlId) ?? controls.find(c => statusFor(c.id) === 'Puute')
-    ?? applicable.find(c => statusFor(c.id) !== 'Todennettu') ?? controls[0]
+  const [first, resume, residual] = plan ?? []
+  const hasSources = mission.mappings.some(m => m.scenarioId === scenario.id)
   return <section className="mitigations" aria-label={say('Mitigation plan', 'Mitigointisuunnitelma')}>
-    <label className="mitigation-choice">
-      {say('Risk scenario', 'Riskitilanne')}
-      <select value={scenario.id} onChange={event => {
+    <div className="mitigation-picker">
+      <label htmlFor="mitigation-scenario">{say('Risk scenario', 'Riskitilanne')}</label>
+      <button type="button" className="text-button" onClick={() => actions.selectScenario(scenario.id)}>
+        <Crosshair size={15} aria-hidden="true"/>{t('Näytä 3D:ssä')}
+      </button>
+    </div>
+    <div className="mitigation-choice">
+      <span aria-hidden="true">{t(scenario.title)}</span><ChevronDown size={18} aria-hidden="true"/>
+      <select id="mitigation-scenario" value={scenario.id} onChange={event => {
         const target = mission.scenarios.find(s => s.id === event.target.value)
         if (target) navigate({ scenarioId: target.id, assetId: target.assetIds[0], controlId: undefined, layer: 'threats' })
       }}>
         {mission.scenarios.map(s => <option value={s.id} key={s.id}>{t(s.title)}</option>)}
       </select>
-    </label>
+    </div>
     <div key={scenario.id}>
       <div className="mitigation-decision">
-        <h3><ShieldCheck size={17}/>{plan ? say('First decision', 'Ensipäätös') : say('What to check', 'Tarkistettava havainto')}</h3>
-        <p>{plan?.[0] ?? t(scenario.observation)}</p>
-        <div className="mitigation-impact">{say('Mission impact', 'Vaikutus missioon')}</div>
-        <p>{t(scenario.impact)}</p>
+        <section>
+          <h3><ArrowRight size={17} aria-hidden="true"/>{first ? say('Do this first', 'Tee ensin') : say('What to check', 'Tarkista tämä')}</h3>
+          <p>{first ?? t(scenario.observation)}</p>
+        </section>
+        <section>
+          <h3><ClipboardCheck size={16} aria-hidden="true"/>{resume ? say('Before you resume', 'Ennen kuin jatkat') : say('Alternative explanation', 'Vaihtoehtoinen selitys')}</h3>
+          <p>{resume ?? t(scenario.alternative)}</p>
+        </section>
       </div>
       <div className="mitigation-progress">
-        <h3>{say('Actions and evidence', 'Toimet ja näyttö')}</h3>
+        <h3>{say('Checks and owners', 'Tarkistukset ja vastuut')}</h3>
         <span>{applicable.length ? `${verified.length} / ${applicable.length} ${say('verified', 'todennettu')}` : say('No applicable controls', 'Ei soveltuvia suojauksia')}</span>
       </div>
-      {functions.flatMap(phase => controls.filter(c => c.function === phase).map(c =>
-        <details className="mitigation-action" key={c.id} open={c.id === open?.id}>
-          <summary><span><small>{c.id} · {t(c.function)}</small><strong>{t(c.title)}</strong></span><StatusPill status={statusFor(c.id)}/></summary>
-          <div className="mitigation-body">
-            <p>{t(c.design)}</p>
-            <p className="mitigation-owner">{say('Owner', 'Vastuurooli')} · {t(c.role)}</p>
-            <h4><CheckCircle2 size={14}/>{say('Acceptance criterion', 'Hyväksymisehto')}</h4>
-            <p>{t(c.acceptance)}</p>
-            <div className="button-row">
-              {actions.assess && <button type="button" className="button" onClick={() => actions.assess?.(c.id)}>{t('Arvioi')} {c.id}</button>}
-              <button type="button" className="text-button" onClick={() => navigate({ matrixMode: 'controls', filter: 'all', scenarioId: scenario.id, controlId: c.id, layer: 'controls' })}>
-                {say('Open control', 'Avaa suojaus')}<ArrowUpRight size={14}/>
-              </button>
+      {applicable.length < controls.length && <p className="mitigation-note">
+        {say('The count excludes controls marked “Not applicable”.', 'Laskurista on jätetty pois suojaukset, joiden tila on ”Ei sovellu”.')}
+      </p>}
+      <div className="mitigation-list">
+        {functions.flatMap(phase => controls.filter(c => c.function === phase).map(c =>
+          <details className="mitigation-action" key={c.id} open={c.id === route.controlId || controls.length === 1}>
+            <summary>
+              <ChevronDown className="mitigation-chevron" size={16} aria-hidden="true"/>
+              <span className="mitigation-responsibility">
+                <strong>{t(c.title)}</strong>
+                <span><span className="mono">{c.id}</span> · {t(c.role)}</span>
+              </span>
+              <StatusPill status={statusFor(c.id)}/>
+            </summary>
+            <div className="mitigation-body">
+              <h4>{t(c.function)}</h4>
+              <p>{t(c.design)}</p>
+              <h4>{say('How to verify', 'Näin todennat')}</h4>
+              <p>{t(c.acceptance)}</p>
+              <div className="button-row">
+                {actions.assess && <button type="button" className="button" onClick={() => actions.assess?.(c.id)}>{t('Arvioi')} {c.id}</button>}
+                <button type="button" className="text-button" onClick={() => navigate({ matrixMode: 'controls', filter: 'all', scenarioId: scenario.id, controlId: c.id, layer: 'controls' })}>
+                  {say('Open control', 'Avaa suojaus')}<ArrowUpRight size={14} aria-hidden="true"/>
+                </button>
+              </div>
             </div>
-          </div>
-        </details>))}
-      <div className="mitigation-review">
-        <h3>{plan ? say('When to resume', 'Palautumiskriteeri') : say('Alternative explanation', 'Vaihtoehtoinen selitys')}</h3>
-        <p>{plan?.[1] ?? t(scenario.alternative)}</p>
-        <h3>{say('Residual risk', 'Jäännösriski')}</h3>
-        <p>{plan?.[2] ?? say('What uncertainty remains after checking the controls?', 'Mikä jää epävarmaksi suojausten tarkistamisen jälkeen?')}</p>
-        {actions.riskSummary?.(scenario.id)}
-        <div className="button-row">
-          {actions.risk && <button type="button" className="button" onClick={() => actions.risk?.(scenario.id)}><Flag size={14}/>{t('Arvioi riski')}</button>}
-          <button type="button" className="text-button" onClick={() => actions.selectScenario(scenario.id)}><Crosshair size={14}/>{t('Näytä 3D:ssä')}</button>
-        </div>
+          </details>))}
       </div>
-      {mission.mappings.some(m => m.scenarioId === scenario.id) && <details className="source-fold">
-        <summary>{say('Scenario sources and mapping status', 'Riskitilanteen lähteet ja sovitusten tila')}</summary>
+      <section className="mitigation-review">
+        <h3>{say('What risk remains?', 'Mikä riski jää jäljelle?')}</h3>
+        <p>{residual ?? say('What is still uncertain after these checks?', 'Mikä jää epävarmaksi tarkistusten jälkeen?')}</p>
+        {actions.risk && <button className="button" type="button" onClick={() => actions.risk?.(scenario.id)}><Flag size={14} aria-hidden="true"/>{t('Arvioi riski')}</button>}
+      </section>
+      <details className="source-fold mitigation-context">
+        <summary>{say('Mission impact and risk ratings', 'Vaikutus missioon ja riskiarviot')}</summary>
+        <p>{t(scenario.impact)}</p>
+        {actions.riskSummary?.(scenario.id)}
+      </details>
+      {hasSources && <details className="source-fold">
+        <summary>{say('Sources for this scenario', 'Tilanteen lähteet')}</summary>
         <SourceNotes mission={mission} scenarioId={scenario.id}/>
       </details>}
     </div>
