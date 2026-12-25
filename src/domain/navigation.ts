@@ -10,7 +10,7 @@ export type StationId = typeof stationIds[number]
 export type StationPart = typeof stationParts[number]
 export const views = ['overview', 'exterior', 'cutaway', 'close', 'explode'] as const
 export const layers = ['structure', 'links', 'threats', 'controls'] as const
-export const matrixModes = ['controls', 'techniques', 'mitigations'] as const
+export const matrixModes = ['controls', 'techniques', 'mitigations', 'review'] as const
 export const frameworks = ['SPARTA', 'MITRE ATT&CK', 'ESA SPACE-SHIELD'] as const
 export const matrixFilters = ['all', 'gap', 'verified', 'not-evaluated'] as const
 

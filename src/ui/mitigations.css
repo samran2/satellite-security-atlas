@@ -60,3 +60,24 @@
   .matrix-panel .segmented { width:100%; display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:2px }
   .matrix-panel .segmented button { padding:5px 3px; font-size:11px; overflow-wrap:anywhere }
 }
+
+.matrix-panel .review-entry { margin-left:auto; background:#123337; color:var(--accent); border-color:#305850; min-height:34px }
+.matrix-panel .review-entry:hover { background:#1b4446 }
+.mitigations .mitigation-fact { border:0; margin:-18px 0 7px }
+.mitigation-fact > summary { color:#bcd2ed; font-size:12px }
+.field-note {
+  padding:15px 16px; border:1px solid #2e485f; border-radius:12px; background:linear-gradient(115deg,#11263a,#101e2d);
+  text-align:left; overflow-wrap:anywhere;
+}
+.field-attribution { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px }
+.field-note h3,.field-note a { display:inline-flex; align-items:center; gap:6px; font-size:12px; line-height:1.45; color:#aad6ff; font-weight:600; margin:0 }
+.field-note a { text-decoration:underline; text-decoration-color:#547796; text-underline-offset:3px }
+.field-note a:hover { color:white }
+.field-note p { color:#e4ecf7; font-size:14px; line-height:1.5; margin:6px 0 0 }
+.field-note > h3 { display:flex; color:var(--accent); margin:13px 0 0 }
+.field-note small { display:block; font-size:11px; color:#a0b7ce; margin-top:10px }
+@media(max-width:360px) {
+  .matrix-panel .panel-top { gap:5px }
+  .matrix-panel .panel-heading { font-size:12px; gap:5px }
+  .matrix-panel .review-entry { font-size:12px; padding:6px }
+}

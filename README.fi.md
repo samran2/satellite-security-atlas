@@ -1,6 +1,6 @@
 # Kiertorata
 
-[Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/) · [Seuraa Echo-01:tä elokuvanäkymässä](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=fi)
+[Avaa englanninkielinen live-demo](https://samran2.github.io/satellite-security-atlas/) · [Riskikatsaus](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=review&lang=fi) · [Seuraa Echo-01:tä elokuvanäkymässä](https://samran2.github.io/satellite-security-atlas/?view=cinema&quality=ultra&lang=fi)
 
 Kiertorata on kaksikielinen 3D-atlas kuvitteellisen tutkakaukokartoitusmission turvallisuuden arviointiin. Satelliitin ulkopinnan viitteenä on ICEYE Gen4:n valmistajakuva. Atlaksessa voi tarkastella mallin osia ja maa-asemia, tutkia uhkatilanteita matriisissa sekä harjoitella päätöksiä. Demossa on 33 suojausta, 14 uhkatilannetta ja harjoitukset H1–H4.
 
@@ -29,6 +29,18 @@ Julkiset ratatiedot säilyvät laitteen välimuistissa. Uutta aineistoa haetaan 
 **Maan asetukset → NOAA · GOES + VIIRS** avaa yhteyden NASAn GIBS-palveluun tässä näkymässä. Näkyvissä oleva välilehti tarkistaa kymmenen minuutin välein, onko läntiseltä pallonpuoliskolta uusia GOES East- ja West -satelliittien [GeoColor-kuvia (CIRA/NOAA)](https://www.star.nesdis.noaa.gov/GOES/conus_band.php?band=GEOCOLOR&dim=0&length=60&sat=G18). Maailmanlaajuinen kerros kattaa myös Suomen. Demo tarkistaa uudet NOAA-20-satelliitin VIIRS-kuvat tunnin välein ja täydentää niiden väliset aukot edellisen UTC-vuorokauden kuvalla. Asetuksissa näkyvät havaintoajat ja mosaiikin päiväys erikseen. Kuvien käsittelyssä voi olla viivettä. Blue Marble täydentää aukot. Valaistus ja pilvien korkeuserot on mallinnettu. Kuvat haetaan koko maapallolle ilman sijaintitietoa, kirjautumista tai API-avainta. Blue Marblen valinta pysäyttää päivitykset.
 
 [Avaa maapallo](https://samran2.github.io/satellite-security-atlas/?view=earth&quality=ultra&lang=fi) ja valitse **Maan asetukset → NOAA · GOES + VIIRS**. Sulje asetukset ja paina **Vertaa**. Vedä jakajaa tai käytä nuolinäppäimiä. Vasemmalla näkyy 4K-arkistokuva ja oikealla päivittyvä havaintokuva. Kamera ja valaistus ovat molemmille yhteiset. **Valmis** palauttaa koko havaintonäkymän. PNG-tallenteessa ei näy jakajaa. Havaintojen reunat sulautuvat pohjakuvaan. Jos GOES-kuva on tyhjä, demo tarkistaa enintään neljä julkaistua havaintoa. Asetukset ilmoittavat yli tunnin ikäisestä GOES-kuvasta. [Kuvien tekijät ja lisenssit](public/kolmannen-osapuolen-lisenssit.txt)
+
+## Riskikatsaus
+
+Avaa [Matriisi → Riskikatsaus](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=review&lang=fi). Vertaa 14 riskitilanteen ehkäisyä, havaitsemista ja palautumista. Valitse rivi nähdäksesi vaikutuksen missioon, lähteen ja harjoituskysymyksen. Suojaustunnusta painamalla näet tarkistuksen vastuuroolin ja hyväksymisehdot.
+
+- [Valitse SAT-14](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=review&tilanne=unapproved-boot&suojaus=SAT-14&lang=fi) ja avaa **Mitä jos SAT-14 todennetaan?** Tyhjässä työtilassa avoimet tarkistukset vähenisivät käynnistyksessä neljästä kolmeen ja ohjelmiston julkaisussa kolmesta kahteen. Sama suojaus liittyy kumpaankin tilanteeseen, joten koko mission luku muuttuisi 33:sta 32:een. Esikatselu ei muuta tallennuksia eikä riskipisteitä.
+- [Tutki palvelukatkoa](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=review&tilanne=space-interference&lang=fi) ja [Viasatin KA-SAT-raporttia](https://www.viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview/). Mieti, millä havainnolla erottaisit päätelaitteen vian radiohäiriöstä.
+- [Avaa lähiohitusvaroitus](https://samran2.github.io/satellite-security-atlas/?view=matrix&mode=review&tilanne=debris-conjunction&lang=fi) ja vertaa sitä [NASA CARAn kuvaukseen törmäysriskistä](https://www.nasa.gov/cara/step-2-close-approach-risk-assessment/). Raja-arvot kuvaavat NASAn käytäntöä. Harjoituksen riskipisteistä ei voi päätellä törmäystodennäköisyyttä eikä ratamuutoksen tarvetta.
+
+**Käsittelyjärjestys** perustuu viimeksi tallennettuihin jäännösriskeihin. Ensin näytetään pistemäärät 10–25 suurimmasta alkaen. Tasatilanteissa ja muissa tapauksissa järjestyksen ratkaisevat kirjattujen puutteiden määrä, todentamattomien yhteisten suojausten määrä ja viimeiseksi luettelojärjestys. Rivin tarkistusehdotuksessa etusijalla ovat puutteet ja useaan tilanteeseen vaikuttavat suojaukset. Puuttuva arvio jää tyhjäksi. Todennettuja ja pois rajattuja suojauksia ei lasketa avoimiin tarkistuksiin. Kokonaismäärissä kukin suojaus lasketaan kerran suodattimista riippumatta.
+
+Kaikki 14 [**lähdekuvausta**](src/data/fieldNotes.ts) tarkistettiin 25.12.2026. Tapaus tai julkaisu antaa taustaa. Kysymykset ja käsittelyjärjestys on suunniteltu Echo-01-harjoitukseen. Suojauksen toiminta todennetaan erillisellä näytöllä. **Tulosta tilanne** avaa selaimen tulostuksen. **Koko raportti** lataa tekstiyhteenvedon kaikista tilanteista ilman arviointimuistiinpanoja, näyttötiedostoja tai arvioijien nimiä. Tarkista mission omat kuvaukset ennen jakamista.
 
 ## Mitigointi
 

@@ -1,6 +1,8 @@
 import { ArrowRight, ArrowUpRight, ChevronDown, ClipboardCheck, Crosshair, Flag } from 'lucide-react'
 import { language, t } from '../i18n.ts'
 import { say } from '../data/stories.ts'
+import { FieldNote } from './FieldNote.tsx'
+import { fieldNote } from '../data/fieldNotes.ts'
 import { mitigationPlan } from '../data/mitigations.ts'
 import { functions } from '../domain/mission.ts'
 import type { Mission, Status } from '../domain/mission.ts'
@@ -23,10 +25,11 @@ export function Mitigations({ mission, route, navigate, actions, statusFor }: Pr
     ?? mission.scenarios.find(s => route.controlId && s.controlIds.includes(route.controlId))
     ?? mission.scenarios[0]
   if (!scenario) return <p>{say('No risk scenarios in this mission.', 'Missiossa ei ole riskitilanteita.')}</p>
+  const note = fieldNote(mission, scenario, language)
   const plan = mitigationPlan(mission, scenario, language)
   const controls = mission.controls.filter(c => scenario.controlIds.includes(c.id))
-  const applicable = controls.filter(c => statusFor(c.id) !== 'Ei sovellu')
-  const verified = applicable.filter(c => statusFor(c.id) === 'Todennettu')
+  const inScope = controls.filter(c => statusFor(c.id) !== 'Ei sovellu')
+  const verified = inScope.filter(c => statusFor(c.id) === 'Todennettu')
   const [first, resume, residual] = plan ?? []
   const hasSources = mission.mappings.some(m => m.scenarioId === scenario.id)
   return <section className="mitigations" aria-label={say('Mitigation plan', 'Mitigointisuunnitelma')}>
@@ -56,11 +59,15 @@ export function Mitigations({ mission, route, navigate, actions, statusFor }: Pr
           <p>{resume ?? t(scenario.alternative)}</p>
         </section>
       </div>
+      {note && <details className="source-fold mitigation-fact">
+        <summary>{say('What to check', 'Mitä tarkistaa')} · {note.source}</summary>
+        <FieldNote note={note}/>
+      </details>}
       <div className="mitigation-progress">
         <h3>{say('Checks and owners', 'Tarkistukset ja vastuut')}</h3>
-        <span>{applicable.length ? `${verified.length} / ${applicable.length} ${say('verified', 'todennettu')}` : say('No applicable controls', 'Ei soveltuvia suojauksia')}</span>
+        <span>{inScope.length ? `${verified.length} / ${inScope.length} ${say('verified', 'todennettu')}` : say('No applicable controls', 'Ei soveltuvia suojauksia')}</span>
       </div>
-      {applicable.length < controls.length && <p className="mitigation-note">
+      {inScope.length < controls.length && <p className="mitigation-note">
         {say('The count excludes controls marked “Not applicable”.', 'Laskurista on jätetty pois suojaukset, joiden tila on ”Ei sovellu”.')}
       </p>}
       <div className="mitigation-list">

@@ -119,12 +119,16 @@ const plans = new Map<string, { en: Guidance; fi: Guidance }>([
   }],
 ])
 
-export function mitigationPlan(mission: Mission, scenario: ThreatScenario, lang: 'en' | 'fi') {
-  if (mission.id !== demoMission.id) return
+export function matchesDemoScenario(mission: Mission, scenario: ThreatScenario): boolean {
+  if (mission.id !== demoMission.id) return false
   const original = demoMission.scenarios.find(s => s.id === scenario.id)
   if (!original || original.title !== scenario.title || original.impact !== scenario.impact
     || original.precondition !== scenario.precondition || original.observation !== scenario.observation
     || original.alternative !== scenario.alternative
-    || !(['controlIds', 'assetIds'] as const).every(k => original[k].length === scenario[k].length && original[k].every(id => scenario[k].includes(id)))) return
-  return plans.get(scenario.id)?.[lang]
+    || !(['controlIds', 'assetIds'] as const).every(k => original[k].length === scenario[k].length && original[k].every(id => scenario[k].includes(id)))) return false
+  return true
+}
+
+export function mitigationPlan(mission: Mission, scenario: ThreatScenario, lang: 'en' | 'fi') {
+  if (matchesDemoScenario(mission, scenario)) return plans.get(scenario.id)?.[lang]
 }

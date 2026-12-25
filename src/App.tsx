@@ -21,6 +21,7 @@ import { Viewport } from './ui/Viewport.tsx'
 import { AssessmentDetails, Coverage, RiskSummary, Worklog } from './ui/Worklog.tsx'
 import type { LogTab } from './ui/Worklog.tsx'
 
+const RiskReview = lazy(() => import('./ui/RiskReview.tsx'))
 const MissionStory = lazy(() => import('./ui/MissionStory.tsx'))
 const Library = lazy(() => import('./ui/Library.tsx'))
 const DeviceTestPanel = lazy(() => import('./ui/DeviceTestPanel.tsx'))
@@ -294,6 +295,10 @@ function Atlas({ openSky }: { openSky: (url: string) => void }) {
     </Suspense> : route.section === 'library' ? <main id="workspace" className="library-workspace" tabIndex={-1}>
       <Suspense fallback={<div aria-busy="true">{t('Kirjasto')}</div>}>
         <Library mission={mission} actions={actions} statusFor={statusFor} shelf={route.shelf ?? 'controls'} />
+      </Suspense>
+    </main> : route.section === 'matrix' && route.matrixMode === 'review' ? <main id="workspace" className="review-workspace" tabIndex={-1}>
+      <Suspense fallback={<div aria-busy="true">{t('Mission matriisi')}</div>}>
+        {(ready || failure) && <RiskReview key={mission.id} recordsAvailable={ready} mission={mission} workspace={workspace} route={route} navigate={navigate} actions={actions} />}
       </Suspense>
     </main> : route.section === 'stations' ? <main id="workspace" className="station-workspace" tabIndex={-1}>
       <Suspense fallback={<div aria-busy="true">{t('Maa-asemat')}</div>}>

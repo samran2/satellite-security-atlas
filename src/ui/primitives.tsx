@@ -2,7 +2,7 @@ import { t } from '../i18n.ts'
 import { ChevronRight, Circle, CircleCheck, CircleDashed, CircleMinus, CircleAlert, ClipboardList, Radio, Server, SatelliteDish, Box } from 'lucide-react'
 import type { Asset, Status } from '../domain/mission.ts'
 
-const statusDetails = {
+export const statusDetails = {
   Arvioimatta: { tone: 'neutral', icon: CircleDashed }, Puute: { tone: 'gap', icon: CircleAlert },
   Suunniteltu: { tone: 'plan', icon: ClipboardList }, Toteutettu: { tone: 'plan', icon: Circle },
   Todennettu: { tone: 'verified', icon: CircleCheck }, 'Ei sovellu': { tone: 'neutral', icon: CircleMinus },

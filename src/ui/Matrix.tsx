@@ -32,13 +32,20 @@ export function Matrix({ mission, route, navigate, actions, statusFor, detail, c
     content.current?.scrollTo(0, 0)
     if (matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0)
   }, [mitigating])
+  const reviewScenario = route.scenarioId ?? (mitigating && !route.controlId ? mission.scenarios[0]?.id : undefined)
   const mitigationLabel = say('Mitigations', 'Mitigointi')
   const segments = [...new Set(mission.controls.map(control => control.segment))]
   const control = mission.controls.find(item => item.id === route.controlId)
   const techniques = officialTechniques(mission, route.framework)
   const columns = [...new Set(techniques.flatMap(ref => ref.tactics ?? []))]
   return <aside className="side-panel matrix-panel" data-mode={route.matrixMode} aria-label={t("Mission matriisi")}>
-    <div className="panel-top"><div className="panel-heading"><Grid3X3 size={18} /><span>{t("Mission matriisi")}</span></div><button type="button" className="icon-button" aria-label={t("Sulje matriisi")} onClick={() => navigate({ section: 'atlas' })}><X size={18} /></button></div>
+    <div className="panel-top">
+      <div className="panel-heading"><Grid3X3 size={18} /><span>{t("Mission matriisi")}</span></div>
+      <button type="button" className="button review-entry" onClick={() => navigate({ matrixMode: 'review', scenarioId: reviewScenario })}>
+        {say('Risk review', 'Riskikatsaus')}<ArrowUpRight size={15} aria-hidden="true"/>
+      </button>
+      <button type="button" className="icon-button" aria-label={t("Sulje matriisi")} onClick={() => navigate({ section: 'atlas' })}><X size={18} /></button>
+    </div>
     <div ref={content} className="panel-scroll workspace-content">
       {mitigating
         ? <h2 className="sr-only">{mitigationLabel}</h2>
